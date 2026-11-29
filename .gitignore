@@ -7,6 +7,7 @@ node_modules/
 # Build output
 dist/
 dist-ssr/
+dev-dist/
 
 # Local env files
 .env

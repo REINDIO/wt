@@ -40,7 +40,9 @@ npm run preview
 2. 點擊頁面上方的 **「＋ 加到主畫面」** 或底部橫幅的 **「安裝」**（或點右上角 `⋮` →「安裝應用程式」／「加到主畫面」）。
 3. 安裝完成後，長按桌面上的 **WANTOO** 圖示還可直接開啟「探索任務／任務交流／好友動態／我的足跡」快捷選單。
 
-## GitHub Pages 自動部署
+## 專案結構（純前端）
 
-專案已內建 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)。
-只需至 GitHub 儲存庫的 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**，每次推送至 `main` 分支即會自動建置並發布至 HTTPS 網址，方便直接用手機掃描或開啟加入桌面捷徑。
+- `index.html`：App 入口與 Android／iOS 捷徑設定標籤
+- `public/`：PWA 與蘋果／安卓桌面捷徑圖示
+- `src/`：Vue 3 元件、頁面、狀態管理（`localStorage`／`IndexedDB`）與 Tailwind CSS v4 樣式
+- `vite.config.js`：Vite 與 PWA Manifest／Service Worker 建置設定
