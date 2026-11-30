@@ -1,26 +1,12 @@
 <script setup>
+import { feeTag, reviewTag } from '../utils/helpers.js'
+
 defineProps({
   task: {
     type: Object,
     required: true,
   },
 })
-
-function feeLabel(t) {
-  const base =
-    t.feeKind === 'fixed'
-      ? `NT$ ${t.feeAmount ?? 0}`
-      : t.feeKind === 'split'
-        ? '實際費用均攤'
-        : '免費'
-  return t.feeNote ? `${base} ${t.feeNote}` : base
-}
-
-function reviewLabel(t) {
-  if (t.reviewMode === 'yes') return '問卷審核'
-  if (t.reviewMode === 'review') return '發布者審核'
-  return '直接加入'
-}
 </script>
 
 <template>
@@ -56,10 +42,10 @@ function reviewLabel(t) {
       </dd>
 
       <dt class="text-[#777777]">費用</dt>
-      <dd class="m-0 whitespace-pre-wrap break-words">{{ feeLabel(task) }}</dd>
+      <dd class="m-0 whitespace-pre-wrap break-words">{{ feeTag(task, true) }}</dd>
 
       <dt class="text-[#777777]">加入方式</dt>
-      <dd class="m-0 whitespace-pre-wrap break-words">{{ reviewLabel(task) }}</dd>
+      <dd class="m-0 whitespace-pre-wrap break-words">{{ reviewTag(task) }}</dd>
 
       <template v-if="task.genderRule">
         <dt class="text-[#777777]">性別條件</dt>

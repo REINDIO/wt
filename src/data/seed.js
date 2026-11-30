@@ -261,6 +261,8 @@ export function createSeedState() {
         { name: '吳沐', text: '上次合作很開心，下次再一起做點什麼吧！' },
       ],
     },
+    savedTaskIds: [],
+    skippedTaskIds: [],
     demoMediaVersion: 1,
   }
 
@@ -271,6 +273,8 @@ export function createSeedState() {
  * 補齊範例任務與舊資料欄位轉換，確保升級資料不遺失
  */
 export function normalizeTasksState(state) {
+  state.savedTaskIds ??= []
+  state.skippedTaskIds ??= []
   if (!state.demoMediaVersion) {
     const seed = createSeedState()
     const used = new Set(state.tasks.map((t) => t.id))
@@ -313,7 +317,7 @@ export function normalizeTasksState(state) {
         })
         t.legacyConverted = true
       }
-      t.status = '開放中'
+      t.status = t.closed || t.status === '已結束' ? '已結束' : '開放中'
     }
   })
 

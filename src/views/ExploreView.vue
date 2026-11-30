@@ -2,6 +2,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useAppStore } from '../stores/appStore.js'
 import { TASK_TYPES } from '../data/seed.js'
+import { feeTag, reviewTag } from '../utils/helpers.js'
 import MediaTag from '../components/MediaTag.vue'
 import MediaGallery from '../components/MediaGallery.vue'
 import TaskFacts from '../components/TaskFacts.vue'
@@ -33,13 +34,55 @@ const isExpanded = computed(
 
 const accounts = computed(() => store.accountsMap())
 
+const savedCount = computed(() => {
+  const saved = new Set(store.state.savedTaskIds || [])
+  return store.state.tasks.filter(
+    (t) =>
+      saved.has(t.id) &&
+      (!t.joined || t.owner === '林以安') &&
+      t.status !== '已完成' &&
+      t.status !== '已結束' &&
+      !t.closed
+  ).length
+})
+
+const skippedCount = computed(() => (store.state.skippedTaskIds || []).length)
+
+const filterOptions = [
+  { key: 'all', label: '全部' },
+  { key: 'group', label: '團體' },
+  { key: 'personal', label: '個人' },
+  { key: 'saved', label: '已收藏' },
+]
+
+function setFilter(key) {
+  store.exploreFilter.value = key
+  store.cardIndex.value = 0
+  store.expandedTaskId.value = null
+}
+
+const joinIssue = computed(() => store.getTaskJoinIssue(currentTask.value))
+const isCurrentSaved = computed(
+  () => !!currentTask.value && store.isTaskSaved(currentTask.value.id)
+)
+
 const joinLabel = computed(() => {
   const t = currentTask.value
   if (!t) return ''
   if (t.owner === '林以安') return '查看任務動態'
   if (t.application?.status === 'pending') return '申請審核中'
+  if (joinIssue.value) return joinIssue.value.label
   return '＋ 我也要'
 })
+
+function handleSkipCurrent() {
+  const t = currentTask.value
+  if (!t) return
+  store.skipTask(t.id)
+  if (store.cardIndex.value >= taskList.value.length) {
+    store.cardIndex.value = 0
+  }
+}
 
 function measureLongContent() {
   nextTick(() => {
@@ -205,6 +248,30 @@ function onPointerUp(e) {
       </button>
     </div>
 
+    <!-- 類型與收藏篩選列 -->
+    <div
+      role="tablist"
+      aria-label="探索任務篩選"
+      class="flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5"
+    >
+      <button
+        v-for="opt in filterOptions"
+        :key="opt.key"
+        type="button"
+        role="tab"
+        :aria-selected="String(store.exploreFilter.value === opt.key)"
+        class="min-h-[30px] shrink-0 rounded-full border px-3 text-xs font-medium transition-colors"
+        :class="
+          store.exploreFilter.value === opt.key
+            ? 'border-[#161616] bg-[#161616] text-white'
+            : 'border-[#e3e3e3] bg-white text-[#555555] hover:bg-[#f4f4f4]'
+        "
+        @click="setFilter(opt.key)"
+      >
+        {{ opt.label }}<template v-if="opt.key === 'saved' && savedCount"> ({{ savedCount }})</template>
+      </button>
+    </div>
+
     <!-- 帳號搜尋結果 -->
     <div
       v-if="store.matchedAccounts.value.length"
@@ -261,16 +328,51 @@ function onPointerUp(e) {
               : {}
           "
         >
-          <span
-            class="absolute top-3 left-4 z-10 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[#161616] sm:top-[18px] sm:left-5"
+          <div
+            class="absolute top-3 left-4 z-10 flex max-w-[68%] flex-wrap items-center gap-1.5 sm:top-[18px] sm:left-5"
           >
-            {{ TASK_TYPES[currentTask.type] || '任務' }}
-          </span>
-          <span
-            class="absolute top-3 right-4 z-10 rounded-full bg-white/90 px-2.5 py-1 text-[11px] tracking-wider text-[#161616] sm:top-[18px] sm:right-5"
+            <span class="rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-medium text-[#161616]">
+              {{ TASK_TYPES[currentTask.type] || '任務' }}
+            </span>
+            <span class="rounded-full bg-white/92 px-2.5 py-1 text-[11px] text-[#333333]">
+              {{ feeTag(currentTask) }}
+            </span>
+            <span
+              v-if="currentTask.type !== 'personal'"
+              class="rounded-full bg-white/92 px-2.5 py-1 text-[11px] text-[#333333]"
+            >
+              {{ reviewTag(currentTask) }}
+            </span>
+            <span
+              v-if="joinIssue"
+              class="rounded-full bg-[#161616] px-2.5 py-1 text-[11px] font-medium text-white"
+            >
+              {{ joinIssue.label }}
+            </span>
+          </div>
+          <div
+            class="absolute top-3 right-4 z-10 flex items-center gap-1.5 sm:top-[18px] sm:right-5"
           >
-            #{{ currentTask.id }}
-          </span>
+            <button
+              type="button"
+              :aria-pressed="String(isCurrentSaved)"
+              :aria-label="isCurrentSaved ? '移除收藏' : '收藏任務'"
+              class="rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors"
+              :class="
+                isCurrentSaved
+                  ? 'bg-[#161616] text-white'
+                  : 'bg-white/92 text-[#161616] hover:bg-white'
+              "
+              @click.stop="store.toggleSaveTask(currentTask.id)"
+            >
+              {{ isCurrentSaved ? '★ 已收藏' : '☆ 收藏' }}
+            </button>
+            <span
+              class="rounded-full bg-white/90 px-2.5 py-1 text-[11px] tracking-wider text-[#161616]"
+            >
+              #{{ currentTask.id }}
+            </span>
+          </div>
           <MediaTag
             :media="currentTask.media?.[0] || null"
             media-class="absolute inset-0 h-full w-full object-cover"
@@ -286,10 +388,10 @@ function onPointerUp(e) {
           "
         >
           <!-- 發布者列 -->
-          <div class="h-8 min-w-0 overflow-hidden">
+          <div class="flex h-8 min-w-0 items-center justify-between gap-2 overflow-hidden">
             <button
               type="button"
-              class="flex min-h-[32px] max-w-full items-center gap-2 border-0 bg-transparent p-0 text-xs text-[#141414] hover:opacity-75"
+              class="flex min-h-[32px] min-w-0 max-w-full items-center gap-2 border-0 bg-transparent p-0 text-xs text-[#141414] hover:opacity-75"
               @click="store.openAccountModal(currentTask.owner)"
             >
               <span
@@ -298,6 +400,15 @@ function onPointerUp(e) {
                 {{ currentTask.owner[0] }}
               </span>
               <span class="truncate">{{ store.displayName(currentTask.owner) }}</span>
+            </button>
+
+            <button
+              v-if="currentTask.owner !== '林以安' && store.exploreFilter.value !== 'saved'"
+              type="button"
+              class="shrink-0 rounded-lg border-0 bg-transparent px-2 py-1 text-[11px] text-[#737373] hover:bg-[#ededed] hover:text-[#141414]"
+              @click="handleSkipCurrent"
+            >
+              略過
             </button>
           </div>
 
@@ -405,7 +516,8 @@ function onPointerUp(e) {
 
             <button
               type="button"
-              class="h-[46px] w-full rounded-[10px] border border-[#161616] bg-[#161616] px-4 text-sm font-bold text-white transition-colors hover:bg-[#333333]"
+              :disabled="!!joinIssue"
+              class="h-[46px] w-full rounded-[10px] border border-[#161616] bg-[#161616] px-4 text-sm font-bold text-white transition-colors hover:bg-[#333333] disabled:cursor-not-allowed disabled:border-[#d4d4d4] disabled:bg-[#f0f0f0] disabled:text-[#737373]"
               @click="store.joinTask(currentTask.id)"
             >
               {{ joinLabel }}
@@ -419,14 +531,39 @@ function onPointerUp(e) {
         v-else
         class="rounded-[18px] border border-dashed border-[#e3e3e3] bg-white p-10 text-center text-sm text-[#737373]"
       >
-        <p class="mb-3">{{ store.query.value ? '沒有符合的任務' : '目前沒有新任務' }}</p>
-        <button
-          type="button"
-          class="min-h-[40px] rounded-xl border-0 bg-transparent px-3 py-2 text-[13px] text-[#141414] hover:bg-[#ededed]"
-          @click="store.nav('community')"
-        >
-          前往任務交流 →
-        </button>
+        <p class="mb-3">
+          <template v-if="store.query.value">沒有符合的任務</template>
+          <template v-else-if="store.exploreFilter.value === 'saved'">尚未收藏任何任務</template>
+          <template v-else-if="skippedCount > 0">
+            目前已瀏覽完可探索任務（已略過 {{ skippedCount }} 個）
+          </template>
+          <template v-else>目前沒有新任務</template>
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <button
+            v-if="store.exploreFilter.value === 'saved' && !store.query.value"
+            type="button"
+            class="min-h-[40px] rounded-xl border border-[#e3e3e3] bg-white px-3.5 py-2 text-[13px] text-[#141414] hover:bg-[#f4f4f4]"
+            @click="setFilter('all')"
+          >
+            瀏覽全部任務 →
+          </button>
+          <button
+            v-if="skippedCount > 0 && store.exploreFilter.value !== 'saved'"
+            type="button"
+            class="min-h-[40px] rounded-xl border border-[#e3e3e3] bg-white px-3.5 py-2 text-[13px] text-[#141414] hover:bg-[#f4f4f4]"
+            @click="store.resetSkippedTasks()"
+          >
+            重新顯示略過任務 ({{ skippedCount }})
+          </button>
+          <button
+            type="button"
+            class="min-h-[40px] rounded-xl border-0 bg-transparent px-3 py-2 text-[13px] text-[#141414] hover:bg-[#ededed]"
+            @click="store.nav('community')"
+          >
+            前往任務交流 →
+          </button>
+        </div>
       </div>
     </div>
   </div>

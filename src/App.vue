@@ -39,8 +39,8 @@ const showFooter = computed(() => !isExploring.value && !isMessaging.value)
 </script>
 
 <template>
-  <!-- 未登入或尚未建立個人檔案 -->
-  <AuthView v-if="!store.isReady.value" />
+  <!-- 未登入時顯示登入／註冊畫面（登入後可直接瀏覽探索頁） -->
+  <AuthView v-if="!store.isAuthenticated.value" />
 
   <!-- 主工作區 -->
   <div

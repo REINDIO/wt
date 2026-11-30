@@ -246,15 +246,36 @@ function onEditSelectedTask() {
           v-if="!store.visitorMode.value"
           class="mt-4 rounded-[10px] bg-[#f4f4f4] p-3"
         >
-          <small class="block text-[11px] text-[#737373]">
-            僅自己可見的報名基本資料
-          </small>
-          <p class="my-1 text-[13px] text-[#141414]">
-            {{ ageOf(info.dob) }} 歲 · {{ info.sex }} · {{ info.regions }}
-          </p>
-          <small class="block text-[11px] text-[#737373]">
-            出生日期已確認並鎖定；完整日期不會提供給發布者。
-          </small>
+          <template v-if="store.isProfileComplete.value">
+            <small class="block text-[11px] text-[#737373]">
+              僅自己可見的報名基本資料
+            </small>
+            <p class="my-1 text-[13px] text-[#141414]">
+              {{ ageOf(info.dob) }} 歲 · {{ info.sex }} · {{ info.regions }}
+            </p>
+            <small class="block text-[11px] text-[#737373]">
+              出生日期已確認並鎖定；完整日期不會提供給發布者。
+            </small>
+          </template>
+          <template v-else>
+            <small class="block text-[11px] text-[#737373]">
+              尚未補齊報名基本資料
+            </small>
+            <p class="my-1 text-xs leading-relaxed text-[#333333]">
+              可先逛探索頁與參與個人任務；若要報名團體任務，系統會請你補齊出生日期、生理性別與活動地區。
+            </p>
+            <button
+              type="button"
+              class="mt-1.5 min-h-[34px] rounded-[9px] border border-[#161616] bg-[#161616] px-3 py-1 text-xs font-medium text-white hover:bg-[#333333]"
+              @click="
+                store.openModal('editProfile', {
+                  promptReason: '補齊基本資料後，即可報名團體任務並產生報名資訊快照。',
+                })
+              "
+            >
+              補齊報名基本資料
+            </button>
+          </template>
         </div>
 
         <!-- 統計 -->

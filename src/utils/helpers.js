@@ -50,6 +50,9 @@ export async function passwordHash(password, salt) {
 }
 
 export function personalOpen(task, now = new Date()) {
+  if (!task || task.closed || task.status === '已結束' || task.status === '已完成') {
+    return false
+  }
   return (
     (!task.openFrom || now >= new Date(task.openFrom)) &&
     (!task.openUntil || now <= new Date(task.openUntil))
@@ -84,4 +87,32 @@ export function formatShortTime(iso) {
 
 export function getMediaCreditSources(items) {
   return [...new Set((items || []).map((m) => m?.source).filter(Boolean))]
+}
+
+/**
+ * 統一格式化任務費用標籤（compact 用於探索頁徽章，detailed 用於任務規格明細）
+ */
+export function feeTag(task, detailed = false) {
+  if (!task || task.type === 'personal') {
+    return task?.estimatedCost ? `預估 ${task.estimatedCost}` : '自主體驗'
+  }
+  const base =
+    task.feeKind === 'fixed'
+      ? `NT$ ${task.feeAmount ?? 0}`
+      : task.feeKind === 'split'
+        ? detailed
+          ? '實際費用均攤'
+          : '費用均攤'
+        : '免費'
+  return detailed && task.feeNote ? `${base} ${task.feeNote}` : base
+}
+
+/**
+ * 統一格式化任務加入／審核方式標籤
+ */
+export function reviewTag(task) {
+  if (!task || task.type === 'personal') return '自由加入'
+  if (task.reviewMode === 'yes') return '問卷審核'
+  if (task.reviewMode === 'review') return '發布者審核'
+  return '直接加入'
 }

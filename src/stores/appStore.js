@@ -41,6 +41,7 @@ const state = reactive(loadInitialGlobalState())
 // UI 導覽與暫存狀態
 const page = ref('explore')
 const query = ref('')
+const exploreFilter = ref('all')
 const cardIndex = ref(0)
 const expandedTaskId = ref(null)
 const activeRoom = ref(null)
@@ -177,10 +178,15 @@ function loadUser(user) {
   }
   normalizeTasksState(loaded)
   replaceState(loaded)
+  state.savedTaskIds ??= []
+  state.skippedTaskIds ??= []
   visitorMode.value = false
   profileFocusKey.value = null
   activeRoom.value = null
   activeFriend.value = null
+  exploreFilter.value = 'all'
+  cardIndex.value = 0
+  expandedTaskId.value = null
   restoreMedia(state, showToast)
   syncFromHash()
   if (!['explore', 'community', 'friends', 'profile'].includes(page.value)) {
@@ -269,15 +275,25 @@ const isReady = computed(() => isAuthenticated.value && isProfileComplete.value)
 const filteredTasks = computed(() => {
   const q = query.value.trim().toLocaleLowerCase().replace(/^[#@]/, '')
   const map = accountsMap()
-  return state.tasks.filter(
-    (t) =>
-      (!t.joined || t.owner === '林以安') &&
-      t.status !== '已完成' &&
-      (!q ||
-        [t.id, t.title, t.desc, t.owner, map[t.owner] || ''].some((v) =>
-          String(v).toLocaleLowerCase().includes(q)
-        ))
-  )
+  const savedSet = new Set(state.savedTaskIds || [])
+  const skippedSet = new Set(state.skippedTaskIds || [])
+  const mode = exploreFilter.value
+
+  return state.tasks.filter((t) => {
+    if (t.joined && t.owner !== '林以安') return false
+    if (t.status === '已完成' || t.status === '已結束' || t.closed) return false
+    if (mode === 'saved') {
+      if (!savedSet.has(t.id)) return false
+    } else {
+      if (skippedSet.has(t.id)) return false
+      if (mode === 'group' && t.type !== 'group') return false
+      if (mode === 'personal' && t.type !== 'personal') return false
+    }
+    if (!q) return true
+    return [t.id, t.title, t.desc, t.owner, map[t.owner] || ''].some((v) =>
+      String(v).toLocaleLowerCase().includes(q)
+    )
+  })
 })
 
 const matchedAccounts = computed(() => {
@@ -348,14 +364,14 @@ const profileEntries = computed(() => {
 
 // ===== 業務邏輯方法 =====
 function snapshotFor(task) {
-  const p = state.profile
+  const p = state.profile || {}
   return {
-    nickname: p.name,
+    nickname: p.name || currentUser.value?.handle || '新夥伴',
     handle: currentUser.value?.handle || 'yian',
     avatar: p.avatar || '',
     age: ageOf(p.dob),
-    regions: p.regions,
-    bio: p.bio,
+    regions: p.regions || '',
+    bio: p.bio || '',
     sex: task.genderRule ? p.sex : undefined,
     sentAt: new Date().toISOString(),
   }
@@ -430,9 +446,81 @@ function finishJoin(task) {
   showToast('已加入，可在任務交流區查看。')
 }
 
+function isTaskSaved(taskId) {
+  return Array.isArray(state.savedTaskIds) && state.savedTaskIds.includes(taskId)
+}
+
+function toggleSaveTask(taskId) {
+  state.savedTaskIds ??= []
+  const idx = state.savedTaskIds.indexOf(taskId)
+  if (idx >= 0) {
+    state.savedTaskIds.splice(idx, 1)
+    showToast('已從收藏移除。')
+  } else {
+    state.savedTaskIds.push(taskId)
+    if (Array.isArray(state.skippedTaskIds)) {
+      state.skippedTaskIds = state.skippedTaskIds.filter((id) => id !== taskId)
+    }
+    showToast('已加入收藏。')
+  }
+  saveState()
+}
+
+function skipTask(taskId) {
+  state.skippedTaskIds ??= []
+  if (!state.skippedTaskIds.includes(taskId)) {
+    state.skippedTaskIds.push(taskId)
+    saveState()
+  }
+  expandedTaskId.value = null
+}
+
+function resetSkippedTasks() {
+  state.skippedTaskIds = []
+  cardIndex.value = 0
+  expandedTaskId.value = null
+  saveState()
+  showToast('已重新顯示略過的任務。')
+}
+
+/**
+ * 檢查探索頁任務的可報名限制，統一提供給卡片狀態標籤、CTA 按鈕與 joinTask 使用
+ */
+function getTaskJoinIssue(task) {
+  if (!task || task.joined || task.owner === '林以安') return null
+  if (task.status === '已完成' || task.status === '已結束' || task.closed) {
+    return { code: 'closed', label: '已結束', toast: '此任務已結束招募。' }
+  }
+  if (task.type === 'personal') {
+    if (!personalOpen(task)) {
+      return { code: 'notOpen', label: '非開放期間', toast: '目前非任務開放期間。' }
+    }
+    return null
+  }
+  if (isTaskFull(task)) {
+    return { code: 'full', label: '已額滿', toast: '任務人數已滿，無法加入。' }
+  }
+  if (task.deadline && new Date() > new Date(task.deadline)) {
+    return { code: 'expired', label: '報名已截止', toast: '報名已截止。' }
+  }
+  // 尚未補齊報名基本資料時，先保留進入報名流程的機會，於點擊時引導補齊
+  if (!isProfileComplete.value) return null
+  const age = ageOf(state.profile?.dob)
+  if (
+    (task.minAge && (age === null || age < Number(task.minAge))) ||
+    (task.maxAge && (age === null || age > Number(task.maxAge)))
+  ) {
+    return { code: 'age', label: '年齡條件不符', toast: '目前不符合此任務的年齡條件。' }
+  }
+  if (task.genderRule && state.profile?.sex !== task.genderRule) {
+    return { code: 'gender', label: '性別條件不符', toast: '目前不符合此任務的性別條件。' }
+  }
+  return null
+}
+
 function joinAfterDisclosure(taskId) {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task || task.joined || task.status === '已完成') return
+  if (!task || task.joined || task.status === '已完成' || task.status === '已結束' || task.closed) return
   if (isTaskFull(task)) {
     showToast('任務人數已滿。')
     return
@@ -462,7 +550,7 @@ function joinAfterDisclosure(taskId) {
 }
 
 function joinTask(taskId) {
-  if (!isReady.value) return
+  if (!isAuthenticated.value) return
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task) return
   if (task.owner === '林以安') {
@@ -475,20 +563,30 @@ function joinTask(taskId) {
     joinAfterDisclosure(taskId)
     return
   }
+  // 先檢查額滿、截止時間與招募狀態，避免未通過前就彈出報名快照確認
+  if (task.status === '已完成' || task.status === '已結束' || task.closed) {
+    showToast('此任務已結束招募。')
+    return
+  }
+  if (isTaskFull(task)) {
+    showToast('任務人數已滿，無法加入。')
+    return
+  }
   if (task.deadline && new Date() > new Date(task.deadline)) {
     showToast('報名已截止。')
     return
   }
-  const age = ageOf(state.profile.dob)
-  if (
-    (task.minAge && age < Number(task.minAge)) ||
-    (task.maxAge && age > Number(task.maxAge))
-  ) {
-    showToast('目前不符合此任務的年齡條件。')
+  // 團體任務報名需有基本資料（生日/地區/生理性別），若尚未補齊則導向補齊並於儲存後接續報名
+  if (!isProfileComplete.value) {
+    openModal('editProfile', {
+      promptReason: '參加團體任務前，請先補齊基本資料，供產生報名快照與條件檢核。',
+      onSaved: () => joinTask(taskId),
+    })
     return
   }
-  if (task.genderRule && state.profile.sex !== task.genderRule) {
-    showToast('目前不符合此任務的性別條件。')
+  const issue = getTaskJoinIssue(task)
+  if (issue) {
+    showToast(issue.toast)
     return
   }
   openModal('confirmSnapshot', {
@@ -764,7 +862,7 @@ function leaveTask(taskId) {
   showToast('已退出任務。')
 }
 
-function saveProfile({ name, regions, sex, dob, confirmDob, bio, avatar }) {
+function saveProfile({ name, regions, sex, dob, confirmDob, bio, avatar, onSaved }) {
   const existing = state.profile || {}
   const cleanName = name.trim()
   const cleanRegions = regions.trim()
@@ -794,9 +892,95 @@ function saveProfile({ name, regions, sex, dob, confirmDob, bio, avatar }) {
   closeModal()
   if (!wasComplete) {
     visitorMode.value = false
-    nav('explore')
+    if (typeof onSaved === 'function') {
+      onSaved()
+      showToast('個人檔案已儲存，已接續任務流程。')
+      return true
+    }
+    if (!['explore', 'community', 'friends', 'profile'].includes(page.value)) {
+      nav('explore')
+    }
+  } else if (typeof onSaved === 'function') {
+    onSaved()
   }
   showToast('個人檔案已儲存。')
+  return true
+}
+
+/**
+ * 房主編輯任務基本內容（名稱、簡介、地點、人數上限或個人任務完成條件）
+ */
+function updateTaskDetails(taskId, { title, desc, place, capacity, condition }) {
+  const task = state.tasks.find((t) => t.id === taskId)
+  if (!task || task.owner !== '林以安') return false
+  const cleanTitle = String(title || '').trim()
+  const cleanDesc = String(desc || '').trim()
+  if (!cleanTitle || !cleanDesc) {
+    showToast('請填寫任務名稱與內容。')
+    return false
+  }
+  if (task.type === 'personal' && !String(condition || '').trim()) {
+    showToast('個人任務請填寫完成條件。')
+    return false
+  }
+  if (task.type !== 'personal') {
+    if (capacity !== '' && capacity !== null && capacity !== undefined) {
+      const num = Number(capacity)
+      const minAllowed = Math.max(1, Number(task.people) || 1)
+      if (!Number.isInteger(num) || num < minAllowed || num > 10000) {
+        showToast(`人數上限需介於目前人數 (${minAllowed}) 與 10000 之間。`)
+        return false
+      }
+      task.capacity = num
+    } else {
+      task.capacity = null
+    }
+  }
+  task.title = cleanTitle
+  task.desc = cleanDesc
+  task.place = String(place || '').trim() || task.place || '不限地點'
+  if (task.type === 'personal') {
+    task.condition = String(condition || '').trim()
+  }
+  touchTaskActivity(task)
+  saveState()
+  closeModal()
+  showToast('任務資訊已更新。')
+  return true
+}
+
+/**
+ * 房主切換任務招募／結案狀態（'completed' | 'closed' | 'open'）
+ */
+function setTaskStatus(taskId, mode) {
+  const task = state.tasks.find((t) => t.id === taskId)
+  if (!task || task.owner !== '林以安') return false
+  if (mode === 'completed') {
+    if (task.type === 'personal') {
+      task.closed = true
+      task.status = '已結束'
+      showToast('已結束開放此個人任務。')
+    } else {
+      task.status = '已完成'
+      delete task.closed
+      showToast('已將團體任務標記為已完成，參與者現可記錄足跡心得。')
+    }
+  } else if (mode === 'closed') {
+    task.closed = true
+    task.status = '已結束'
+    showToast('已停止招募並從探索頁下架。')
+  } else if (mode === 'open') {
+    delete task.closed
+    task.status =
+      task.type === 'personal'
+        ? '開放中'
+        : Number(task.people) > 1
+          ? '進行中'
+          : '招募中'
+    showToast('已重新開放任務。')
+  }
+  touchTaskActivity(task)
+  saveState()
   return true
 }
 
@@ -810,6 +994,7 @@ function saveTaskResult(taskId, { reflection, media, isPublic }) {
   task.resultMedia = [...(media || [])]
   task.reflection = clean
   task.public = !!isPublic
+  task.participated = true
   task.status = '已完成'
   saveState()
   closeModal()
@@ -887,6 +1072,7 @@ function resetDemoData() {
   saveState()
   activeRoom.value = null
   activeFriend.value = null
+  exploreFilter.value = 'all'
   cardIndex.value = 0
   expandedTaskId.value = null
   query.value = ''
@@ -904,7 +1090,7 @@ if (currentUser.value) {
 }
 
 window.addEventListener('hashchange', () => {
-  if (isReady.value) syncFromHash()
+  if (isAuthenticated.value) syncFromHash()
 })
 
 export function useAppStore() {
@@ -917,6 +1103,7 @@ export function useAppStore() {
     isReady,
     page,
     query,
+    exploreFilter,
     cardIndex,
     expandedTaskId,
     activeRoom,
@@ -957,6 +1144,11 @@ export function useAppStore() {
     openAccountModal,
     openFriendProfile,
     openFriendChat,
+    isTaskSaved,
+    toggleSaveTask,
+    skipTask,
+    resetSkippedTasks,
+    getTaskJoinIssue,
     joinTask,
     joinAfterDisclosure,
     commitApplicationSnapshot,
@@ -972,6 +1164,8 @@ export function useAppStore() {
     addPersonalFaq,
     leaveTask,
     saveProfile,
+    updateTaskDetails,
+    setTaskStatus,
     saveTaskResult,
     savePersonalRecord,
     toggleTaskParticipationPublic,

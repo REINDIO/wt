@@ -22,9 +22,13 @@ const announcementMedia = ref([])
 const announcementBusy = ref(false)
 const completionText = ref('')
 const completionMedia = ref([])
-const completionShared = ref(false)
-const completionPublic = ref(false)
+const completionVisibility = ref('private')
 const completionBusy = ref(false)
+const editTaskTitle = ref('')
+const editTaskDesc = ref('')
+const editTaskPlace = ref('')
+const editTaskCapacity = ref('')
+const editTaskCondition = ref('')
 const editRunText = ref('')
 const editRunMedia = ref([])
 const editRunPublic = ref(false)
@@ -78,9 +82,14 @@ watch(
     } else if (type === 'completePersonal' && activeTask.value) {
       completionText.value = ''
       completionMedia.value = []
-      completionShared.value = activeTask.value.owner === '林以安'
-      completionPublic.value = false
+      completionVisibility.value = activeTask.value.owner === '林以安' ? 'feed' : 'private'
       completionBusy.value = false
+    } else if (type === 'editTask' && activeTask.value) {
+      editTaskTitle.value = activeTask.value.title || ''
+      editTaskDesc.value = activeTask.value.desc || ''
+      editTaskPlace.value = activeTask.value.place || ''
+      editTaskCapacity.value = activeTask.value.capacity ?? ''
+      editTaskCondition.value = activeTask.value.condition || ''
     } else if (type === 'editPersonalRecord' && activeTask.value) {
       const r = activeTask.value.completions?.find(
         (x) => x.id === modalProps.value.recordId
@@ -209,11 +218,23 @@ function onSubmitCompletion() {
     store.showToast('影像處理中。')
     return
   }
+  const isOwner = activeTask.value?.owner === '林以安'
+  const vis = completionVisibility.value
   store.completePersonalTask(modalProps.value.taskId, {
     text: completionText.value,
     media: completionMedia.value,
-    shared: completionShared.value,
-    isPublic: completionPublic.value,
+    shared: isOwner || vis === 'feed' || vis === 'public',
+    isPublic: vis === 'public',
+  })
+}
+
+function onSubmitEditTask() {
+  store.updateTaskDetails(modalProps.value.taskId, {
+    title: editTaskTitle.value,
+    desc: editTaskDesc.value,
+    place: editTaskPlace.value,
+    capacity: editTaskCapacity.value,
+    condition: editTaskCondition.value,
   })
 }
 
@@ -577,13 +598,15 @@ function onSubmitEditResult() {
             <div>
               <label class="mb-1 block text-[13px] font-medium">
                 成果／心得{{
-                  activeTask.owner === '林以安' ? '（發布者須分享）' : '（選填）'
+                  activeTask.owner === '林以安' || completionVisibility !== 'private'
+                    ? '（分享或公開時必填）'
+                    : '（選填）'
                 }}
               </label>
               <textarea
                 v-model="completionText"
                 maxlength="2000"
-                :required="activeTask.owner === '林以安'"
+                :required="activeTask.owner === '林以安' || completionVisibility !== 'private'"
                 class="min-h-[100px] w-full resize-y rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
               />
             </div>
@@ -594,34 +617,155 @@ function onSubmitEditResult() {
               @busy-change="completionBusy = $event"
             />
 
-            <label class="flex items-center gap-2.5 text-sm">
-              <input
-                v-model="completionShared"
-                type="checkbox"
-                :disabled="activeTask.owner === '林以安'"
-                class="h-[18px] w-[18px] accent-[#161616]"
-              />
-              <span>分享完成到任務動態</span>
-            </label>
+            <fieldset class="space-y-1.5 border-0 p-0">
+              <legend class="mb-1 text-[13px] font-medium text-[#141414]">
+                分享與公開範圍（單選）
+              </legend>
 
-            <label class="flex items-center gap-2.5 text-sm">
-              <input
-                v-model="completionPublic"
-                type="checkbox"
-                class="h-[18px] w-[18px] accent-[#161616]"
-              />
-              <span>公開為個人頁旅程紀錄</span>
-            </label>
+              <label
+                class="flex items-start gap-2.5 rounded-xl border p-2.5 text-sm transition-colors"
+                :class="[
+                  completionVisibility === 'private'
+                    ? 'border-[#161616] bg-[#fafafa]'
+                    : 'border-[#e3e3e3] bg-white',
+                  activeTask.owner === '林以安' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                ]"
+              >
+                <input
+                  v-model="completionVisibility"
+                  type="radio"
+                  value="private"
+                  :disabled="activeTask.owner === '林以安'"
+                  class="mt-0.5 h-4 w-4 accent-[#161616]"
+                />
+                <span>
+                  <strong class="block text-[13px] font-medium text-[#141414]">
+                    僅留在私人空間
+                  </strong>
+                  <small class="text-xs text-[#737373]">
+                    僅自己可見，不發佈到任務動態，也不顯示於個人足跡。
+                  </small>
+                </span>
+              </label>
 
-            <small class="block text-xs text-[#737373]">
-              未公開紀錄保存在私人空間。任務動態與旅程紀錄分別設定。
-            </small>
+              <label
+                class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 text-sm transition-colors"
+                :class="
+                  completionVisibility === 'feed'
+                    ? 'border-[#161616] bg-[#fafafa]'
+                    : 'border-[#e3e3e3] bg-white'
+                "
+              >
+                <input
+                  v-model="completionVisibility"
+                  type="radio"
+                  value="feed"
+                  class="mt-0.5 h-4 w-4 accent-[#161616]"
+                />
+                <span>
+                  <strong class="block text-[13px] font-medium text-[#141414]">
+                    分享到任務動態（足跡仍保留私人）
+                  </strong>
+                  <small class="text-xs text-[#737373]">
+                    同任務成員可在動態串看見這次心得，個人頁僅顯示於私人空間。
+                  </small>
+                </span>
+              </label>
+
+              <label
+                class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 text-sm transition-colors"
+                :class="
+                  completionVisibility === 'public'
+                    ? 'border-[#161616] bg-[#fafafa]'
+                    : 'border-[#e3e3e3] bg-white'
+                "
+              >
+                <input
+                  v-model="completionVisibility"
+                  type="radio"
+                  value="public"
+                  class="mt-0.5 h-4 w-4 accent-[#161616]"
+                />
+                <span>
+                  <strong class="block text-[13px] font-medium text-[#141414]">
+                    公開分享（任務動態＋個人足跡）
+                  </strong>
+                  <small class="text-xs text-[#737373]">
+                    同步發布至任務動態，並公開收錄到個人頁的旅程紀錄。
+                  </small>
+                </span>
+              </label>
+            </fieldset>
 
             <button
               type="submit"
               class="min-h-[46px] w-full rounded-xl border border-[#161616] bg-[#161616] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#333333]"
             >
               {{ activeTask.owner === '林以安' ? '完成並分享' : '確認完成' }}
+            </button>
+          </form>
+        </div>
+
+        <!-- 10b. 編輯已發布任務內容 -->
+        <div v-else-if="modalType === 'editTask' && activeTask">
+          <h2 class="mb-3 text-[23px] font-bold">編輯任務內容</h2>
+          <form class="space-y-3" @submit.prevent="onSubmitEditTask">
+            <div>
+              <label class="mb-1 block text-[13px] font-medium">任務名稱</label>
+              <input
+                v-model="editTaskTitle"
+                type="text"
+                maxlength="80"
+                required
+                class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-[13px] font-medium">活動說明</label>
+              <textarea
+                v-model="editTaskDesc"
+                maxlength="1200"
+                required
+                class="min-h-[100px] w-full resize-y rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-[13px] font-medium">地點</label>
+              <input
+                v-model="editTaskPlace"
+                type="text"
+                maxlength="60"
+                class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div v-if="activeTask.type !== 'personal'">
+              <label class="mb-1 block text-[13px] font-medium">
+                人數上限（留空為不限，不可低於目前人數 {{ activeTask.people }} 人）
+              </label>
+              <input
+                v-model="editTaskCapacity"
+                type="number"
+                :min="Math.max(1, activeTask.people)"
+                max="10000"
+                placeholder="不限"
+                class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div v-else>
+              <label class="mb-1 block text-[13px] font-medium">完成條件</label>
+              <input
+                v-model="editTaskCondition"
+                type="text"
+                maxlength="120"
+                required
+                class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              class="min-h-[46px] w-full rounded-xl border border-[#161616] bg-[#161616] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#333333]"
+            >
+              儲存變更
             </button>
           </form>
         </div>

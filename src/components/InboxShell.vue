@@ -372,36 +372,57 @@ function onPersonalComplete() {
         </div>
       </template>
 
-      <form
-        v-else
-        class="relative flex shrink-0 items-center gap-2 border-t border-[#e3e3e3] px-1 pt-2 pb-1 sm:px-3 sm:py-2.5"
-        :class="chatMedia.length ? 'mt-[96px]' : ''"
-        @submit.prevent="onSubmitMessage"
-      >
-        <div class="w-11 shrink-0">
-          <MediaEditor
-            v-model="chatMedia"
-            :limit="3"
-            compact
-            @busy-change="mediaBusy = $event"
-          />
-        </div>
-        <input
-          v-model="messageInput"
-          type="text"
-          maxlength="1000"
-          aria-label="訊息內容"
-          placeholder="輸入訊息…"
-          class="min-w-0 flex-1 rounded-full border border-[#e3e3e3] bg-[#fafafa] px-3.5 py-2.5 text-[16px] text-[#141414] sm:text-sm"
-        />
-        <button
-          type="submit"
-          aria-label="送出訊息"
-          class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#161616] bg-[#161616] p-0 text-xl text-white hover:bg-[#333333]"
+      <template v-else>
+        <div
+          v-if="activeTask && activeTask.joined && activeTask.status === '已完成'"
+          class="flex shrink-0 items-center justify-between gap-2 border-t border-[#e3e3e3] bg-[#fafafa] px-3 py-2 text-xs"
         >
-          ↑
-        </button>
-      </form>
+          <span class="min-w-0 truncate text-[#333333]">
+            {{
+              activeTask.reflection
+                ? '已寫下這次任務的心得紀錄'
+                : '活動已完成，歡迎寫下心得存入我的足跡'
+            }}
+          </span>
+          <button
+            type="button"
+            class="shrink-0 rounded-lg border border-[#161616] bg-[#161616] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#333333]"
+            @click="store.openModal('editResult', { taskId: activeTask.id })"
+          >
+            {{ activeTask.reflection ? '編輯足跡心得' : '記錄我的足跡' }}
+          </button>
+        </div>
+
+        <form
+          class="relative flex shrink-0 items-center gap-2 border-t border-[#e3e3e3] px-1 pt-2 pb-1 sm:px-3 sm:py-2.5"
+          :class="chatMedia.length ? 'mt-[96px]' : ''"
+          @submit.prevent="onSubmitMessage"
+        >
+          <div class="w-11 shrink-0">
+            <MediaEditor
+              v-model="chatMedia"
+              :limit="3"
+              compact
+              @busy-change="mediaBusy = $event"
+            />
+          </div>
+          <input
+            v-model="messageInput"
+            type="text"
+            maxlength="1000"
+            aria-label="訊息內容"
+            placeholder="輸入訊息…"
+            class="min-w-0 flex-1 rounded-full border border-[#e3e3e3] bg-[#fafafa] px-3.5 py-2.5 text-[16px] text-[#141414] sm:text-sm"
+          />
+          <button
+            type="submit"
+            aria-label="送出訊息"
+            class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#161616] bg-[#161616] p-0 text-xl text-white hover:bg-[#333333]"
+          >
+            ↑
+          </button>
+        </form>
+      </template>
     </section>
 
     <!-- 桌機未選取對話時的佔位畫面 -->

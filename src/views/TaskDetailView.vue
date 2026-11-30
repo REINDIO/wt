@@ -138,18 +138,71 @@ function updateSnapshot() {
         </div>
       </div>
 
-      <div class="mt-7 border-t border-[#e3e3e3] pt-5">
-        <button
-          type="button"
-          :disabled="task.owner === '林以安'"
-          class="min-h-[44px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2.5 text-sm text-[#141414] hover:bg-[#ededed] disabled:opacity-50"
-          @click="store.openModal('confirmLeaveTask', { taskId: task.id })"
-        >
-          退出任務
-        </button>
-        <p v-if="task.owner === '林以安'" class="mt-2 text-xs text-[#737373]">
-          發布者目前不能直接退出自己發布的任務。
-        </p>
+      <div class="mt-7 border-t border-[#e3e3e3] pt-5 space-y-2.5">
+        <template v-if="task.owner === '林以安'">
+          <p class="text-xs font-medium text-[#737373]">
+            發布者管理（目前狀態：{{ task.status }}）
+          </p>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              class="min-h-[42px] rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm text-[#141414] hover:bg-[#ededed]"
+              @click="store.openModal('editTask', { taskId: task.id })"
+            >
+              編輯任務內容
+            </button>
+            <button
+              v-if="task.type !== 'personal' && task.status !== '已完成'"
+              type="button"
+              class="min-h-[42px] rounded-xl border border-[#161616] bg-[#161616] px-4 py-2 text-sm font-medium text-white hover:bg-[#333333]"
+              @click="store.setTaskStatus(task.id, 'completed')"
+            >
+              標記為已完成並結案
+            </button>
+            <button
+              v-else-if="task.type !== 'personal' && task.status === '已完成'"
+              type="button"
+              class="min-h-[42px] rounded-xl border border-[#161616] bg-[#161616] px-4 py-2 text-sm font-medium text-white hover:bg-[#333333]"
+              @click="store.openModal('editResult', { taskId: task.id })"
+            >
+              {{ task.reflection ? '編輯足跡心得' : '記錄足跡心得' }}
+            </button>
+          </div>
+          <button
+            v-if="!task.closed && task.status !== '已結束' && task.status !== '已完成'"
+            type="button"
+            class="min-h-[42px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm text-[#555555] hover:bg-[#ededed]"
+            @click="store.setTaskStatus(task.id, 'closed')"
+          >
+            {{ task.type === 'personal' ? '結束開放此任務' : '停止招募並從探索頁下架' }}
+          </button>
+          <button
+            v-else-if="task.closed || task.status === '已結束'"
+            type="button"
+            class="min-h-[42px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm text-[#141414] hover:bg-[#ededed]"
+            @click="store.setTaskStatus(task.id, 'open')"
+          >
+            重新開放任務
+          </button>
+        </template>
+
+        <template v-else>
+          <button
+            v-if="task.type !== 'personal' && (task.status === '已完成' || task.reflection)"
+            type="button"
+            class="min-h-[44px] w-full rounded-xl border border-[#161616] bg-[#161616] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#333333]"
+            @click="store.openModal('editResult', { taskId: task.id })"
+          >
+            {{ task.reflection ? '編輯成果與心得（我的足跡）' : '記錄任務心得（寫入我的足跡）' }}
+          </button>
+          <button
+            type="button"
+            class="min-h-[44px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2.5 text-sm text-[#141414] hover:bg-[#ededed]"
+            @click="store.openModal('confirmLeaveTask', { taskId: task.id })"
+          >
+            退出任務
+          </button>
+        </template>
       </div>
     </article>
 

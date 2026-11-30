@@ -40,13 +40,22 @@ function onSubmit() {
     confirmDob: form.confirmDob,
     bio: form.bio,
     avatar: form.avatar,
+    onSaved: store.modal.props?.onSaved,
   })
 }
 </script>
 
 <template>
   <div>
-    <h2 class="mb-3 text-[23px] font-bold leading-snug">編輯資料</h2>
+    <h2 class="mb-3 text-[23px] font-bold leading-snug">
+      {{ store.modal.props?.promptReason ? '補齊報名基本資料' : '編輯資料' }}
+    </h2>
+    <div
+      v-if="store.modal.props?.promptReason"
+      class="mb-3 rounded-xl border border-[#e3e3e3] bg-[#f4f4f4] px-3.5 py-2.5 text-xs leading-relaxed text-[#333333]"
+    >
+      {{ store.modal.props.promptReason }}
+    </div>
     <form class="space-y-3" @submit.prevent="onSubmit">
       <AvatarCropper
         ref="cropperRef"
