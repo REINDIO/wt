@@ -179,7 +179,6 @@ function loadUser(user) {
   normalizeTasksState(loaded)
   replaceState(loaded)
   state.savedTaskIds ??= []
-  state.skippedTaskIds ??= []
   visitorMode.value = false
   profileFocusKey.value = null
   activeRoom.value = null
@@ -276,7 +275,6 @@ const filteredTasks = computed(() => {
   const q = query.value.trim().toLocaleLowerCase().replace(/^[#@]/, '')
   const map = accountsMap()
   const savedSet = new Set(state.savedTaskIds || [])
-  const skippedSet = new Set(state.skippedTaskIds || [])
   const mode = exploreFilter.value
 
   return state.tasks.filter((t) => {
@@ -285,7 +283,6 @@ const filteredTasks = computed(() => {
     if (mode === 'saved') {
       if (!savedSet.has(t.id)) return false
     } else {
-      if (skippedSet.has(t.id)) return false
       if (mode === 'group' && t.type !== 'group') return false
       if (mode === 'personal' && t.type !== 'personal') return false
     }
@@ -458,29 +455,9 @@ function toggleSaveTask(taskId) {
     showToast('已從收藏移除。')
   } else {
     state.savedTaskIds.push(taskId)
-    if (Array.isArray(state.skippedTaskIds)) {
-      state.skippedTaskIds = state.skippedTaskIds.filter((id) => id !== taskId)
-    }
     showToast('已加入收藏。')
   }
   saveState()
-}
-
-function skipTask(taskId) {
-  state.skippedTaskIds ??= []
-  if (!state.skippedTaskIds.includes(taskId)) {
-    state.skippedTaskIds.push(taskId)
-    saveState()
-  }
-  expandedTaskId.value = null
-}
-
-function resetSkippedTasks() {
-  state.skippedTaskIds = []
-  cardIndex.value = 0
-  expandedTaskId.value = null
-  saveState()
-  showToast('已重新顯示略過的任務。')
 }
 
 /**
@@ -1146,8 +1123,6 @@ export function useAppStore() {
     openFriendChat,
     isTaskSaved,
     toggleSaveTask,
-    skipTask,
-    resetSkippedTasks,
     getTaskJoinIssue,
     joinTask,
     joinAfterDisclosure,

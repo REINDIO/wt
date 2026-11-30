@@ -262,7 +262,6 @@ export function createSeedState() {
       ],
     },
     savedTaskIds: [],
-    skippedTaskIds: [],
     demoMediaVersion: 1,
   }
 
@@ -274,7 +273,6 @@ export function createSeedState() {
  */
 export function normalizeTasksState(state) {
   state.savedTaskIds ??= []
-  state.skippedTaskIds ??= []
   if (!state.demoMediaVersion) {
     const seed = createSeedState()
     const used = new Set(state.tasks.map((t) => t.id))

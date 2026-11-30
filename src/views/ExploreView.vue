@@ -46,8 +46,6 @@ const savedCount = computed(() => {
   ).length
 })
 
-const skippedCount = computed(() => (store.state.skippedTaskIds || []).length)
-
 const filterOptions = [
   { key: 'all', label: '全部' },
   { key: 'group', label: '團體' },
@@ -74,15 +72,6 @@ const joinLabel = computed(() => {
   if (joinIssue.value) return joinIssue.value.label
   return '＋ 我也要'
 })
-
-function handleSkipCurrent() {
-  const t = currentTask.value
-  if (!t) return
-  store.skipTask(t.id)
-  if (store.cardIndex.value >= taskList.value.length) {
-    store.cardIndex.value = 0
-  }
-}
 
 function measureLongContent() {
   nextTick(() => {
@@ -388,10 +377,10 @@ function onPointerUp(e) {
           "
         >
           <!-- 發布者列 -->
-          <div class="flex h-8 min-w-0 items-center justify-between gap-2 overflow-hidden">
+          <div class="h-8 min-w-0 overflow-hidden">
             <button
               type="button"
-              class="flex min-h-[32px] min-w-0 max-w-full items-center gap-2 border-0 bg-transparent p-0 text-xs text-[#141414] hover:opacity-75"
+              class="flex min-h-[32px] max-w-full items-center gap-2 border-0 bg-transparent p-0 text-xs text-[#141414] hover:opacity-75"
               @click="store.openAccountModal(currentTask.owner)"
             >
               <span
@@ -400,15 +389,6 @@ function onPointerUp(e) {
                 {{ currentTask.owner[0] }}
               </span>
               <span class="truncate">{{ store.displayName(currentTask.owner) }}</span>
-            </button>
-
-            <button
-              v-if="currentTask.owner !== '林以安' && store.exploreFilter.value !== 'saved'"
-              type="button"
-              class="shrink-0 rounded-lg border-0 bg-transparent px-2 py-1 text-[11px] text-[#737373] hover:bg-[#ededed] hover:text-[#141414]"
-              @click="handleSkipCurrent"
-            >
-              略過
             </button>
           </div>
 
@@ -534,9 +514,6 @@ function onPointerUp(e) {
         <p class="mb-3">
           <template v-if="store.query.value">沒有符合的任務</template>
           <template v-else-if="store.exploreFilter.value === 'saved'">尚未收藏任何任務</template>
-          <template v-else-if="skippedCount > 0">
-            目前已瀏覽完可探索任務（已略過 {{ skippedCount }} 個）
-          </template>
           <template v-else>目前沒有新任務</template>
         </p>
         <div class="flex flex-wrap items-center justify-center gap-2">
@@ -547,14 +524,6 @@ function onPointerUp(e) {
             @click="setFilter('all')"
           >
             瀏覽全部任務 →
-          </button>
-          <button
-            v-if="skippedCount > 0 && store.exploreFilter.value !== 'saved'"
-            type="button"
-            class="min-h-[40px] rounded-xl border border-[#e3e3e3] bg-white px-3.5 py-2 text-[13px] text-[#141414] hover:bg-[#f4f4f4]"
-            @click="store.resetSkippedTasks()"
-          >
-            重新顯示略過任務 ({{ skippedCount }})
           </button>
           <button
             type="button"
