@@ -33,7 +33,10 @@ function loadInitialGlobalState() {
 
 // 建立全域單例狀態（讓所有頁面與彈窗元件共享響應式狀態）
 const authUsers = ref(readJSON(AUTH_KEY, []))
+// Local demo only. Keep it separate from registered users and legacy imports.
+const demo = { id: 'wantoo-demo', email: '=.=', handle: 'yian', verified: true }
 const currentUser = ref(
+  sessionStorage.getItem(SESSION_KEY) === demo.id ? demo :
   authUsers.value.find((u) => u.id === sessionStorage.getItem(SESSION_KEY)) || null,
 )
 
@@ -169,11 +172,14 @@ function loadUser(user) {
   currentUser.value = user
   sessionStorage.setItem(SESSION_KEY, user.id)
   let loaded = readJSON('wantoo-state-' + user.id, null)
-  if (!loaded && authUsers.value.length === 1) {
+  if (user.id !== demo.id && !loaded && authUsers.value.length === 1) {
     loaded = readJSON('wantoo-v1', null)
   }
   if (!loaded?.tasks || !loaded?.friends || !loaded?.messages) {
     loaded = createSeedState()
+  }
+  if (user.id === demo.id) {
+    loaded.profile ??= { name: '林以安', regions: '台中', sex: '女', dob: '2000-01-01', complete: true, bio: 'WANTOO 示範帳號', traits: [] }
   }
   normalizeTasksState(loaded)
   replaceState(loaded)
@@ -208,6 +214,7 @@ async function registerAccount({ handle, email, password }) {
   if (!/^[a-z0-9_]{3,24}$/.test(cleanHandle)) {
     throw new Error('帳號格式不符。')
   }
+  if (cleanEmail === demo.email) throw new Error('此帳號保留給示範使用。')
   const existingHandles = Object.values(accountsMap())
   if (
     authUsers.value.some((u) => u.email === cleanEmail || u.handle === cleanHandle) ||
@@ -230,6 +237,11 @@ async function registerAccount({ handle, email, password }) {
 }
 
 async function loginAccount({ email, password }) {
+  if (email.trim() === demo.email) {
+    if (password !== '=v=b') throw new Error('信箱或密碼不正確。')
+    loadUser(demo)
+    return
+  }
   const cleanEmail = email.trim().toLowerCase()
   const user = authUsers.value.find((u) => u.email === cleanEmail)
   if (!user || (await passwordHash(password, user.salt)) !== user.hash) {

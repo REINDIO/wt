@@ -130,7 +130,7 @@ function onInstallClick() {
               id="auth-email"
               v-model="email"
               name="email"
-              type="email"
+              :type="mode === 'login' ? 'text' : 'email'" autocapitalize="none"
               required
               autocomplete="email"
               class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] text-[#141414] sm:text-sm"
@@ -147,7 +147,7 @@ function onInstallClick() {
               name="password"
               type="password"
               required
-              minlength="8"
+              :minlength="mode === 'register' ? 8 : 1"
               :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
               class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] text-[#141414] sm:text-sm"
             />
