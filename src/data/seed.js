@@ -150,7 +150,7 @@ const EXTRA_DEMOS = [
 export function createSeedState() {
   const baseTasks = [
     {
-      id: 1001,
+      id: 1001,members:[{name:'吳沐',public:true}],tags:'山林,健行',
       type: 'activity',
       title: '把週末留給山，走一段抹茶綠',
       desc: '不用走得很快，一起走就好。從步道入口出發，在山頂喝一杯熱茶，交換最近生活裡的小發現。適合有基礎健行經驗的你。',
@@ -296,6 +296,11 @@ export function normalizeTasksState(state) {
     if (t.type === 'activity' || t.type === 'coop') {
       t.type = 'group'
     }
+    if(t.type==='group'&&t.closed&&t.status==='已結束') t.status='進行中'
+    if(t.type==='group'&&t.reflection&&!t.legacyConverted){
+      ;(t.completions??=[]).push({id:'legacy-'+t.id,text:t.reflection,media:t.resultMedia||[],time:t.date+'T12:00:00',public:!!t.public})
+      t.legacyConverted=true
+    }
     if (t.type === 'personal') {
       t.openFrom ??= '2026-01-01T00:00'
       t.openUntil ??= '2027-12-31T23:59'
@@ -315,7 +320,7 @@ export function normalizeTasksState(state) {
         })
         t.legacyConverted = true
       }
-      t.status = t.closed || t.status === '已結束' ? '已結束' : '開放中'
+      t.status = t.status === '已結束' ? '已結束' : '開放中'
     }
   })
 

@@ -1,3 +1,4 @@
+import {tags,available,ended,start,settle,revoke,createPoll} from '../utils/rules.js'
 import { reactive, ref, computed, toRaw } from 'vue'
 import { BASE_ACCOUNTS, createSeedState, normalizeTasksState } from '../data/seed.js'
 import {
@@ -178,6 +179,7 @@ function loadUser(user) {
   }
   normalizeTasksState(loaded)
   replaceState(loaded)
+  refresh()
   state.savedTaskIds ??= []
   visitorMode.value = false
   profileFocusKey.value = null
@@ -271,6 +273,42 @@ const isAuthenticated = computed(() => !!currentUser.value)
 const isProfileComplete = computed(() => !!state.profile?.complete)
 const isReady = computed(() => isAuthenticated.value && isProfileComplete.value)
 
+const range=reactive({from:'',to:''})
+const clock=ref(Date.now())
+function refresh(){
+  clock.value=Date.now()
+  let dirty=false
+  for(const t of state.tasks){
+    const prev=[t.status,t.poll?.open]
+    settle(t,clock.value)
+    if(prev[0]!==t.status||prev[1]!==t.poll?.open)dirty=true
+  }
+  if(dirty) saveState()
+}
+function propose(t,end=''){
+  refresh()
+  if(ended(t)||t.poll?.open)return showToast('已有投票或任務已結束')
+  if(end && (Date.parse(end)<=Date.now()||[t.startAt,t.registrationStart,t.deadline].some(x=>Date.parse(x)>=Date.parse(end))))return showToast('請選擇晚於現在、開始與報名時間的日期')
+  if(end&&t.owner==='林以安'&&(t.people<=1||Date.parse(end)>=Date.parse(t.endAt)))t.endAt=end
+  else if(!createPoll(t,Date.now(),end))return showToast('尚無足夠紀錄確認失聯 14 天，申請未公開')
+  saveState()
+  openTaskActivity('task-'+t.id)
+}
+function vote(t,key,choice){
+  refresh()
+  const p=t.poll
+  if(!p?.open||!t.joined||!p.eligible||p.revoked?.includes(key))return
+  p.votes[key]=choice
+  saveState()
+}
+function canDelete(t){
+  return ended(t)||(!t.joined&&t.application?.status!=='pending')
+}
+function archive(t){
+  if(t.application)(t.history??=[]).push(t.application)
+  t.removed=false
+}
+
 const filteredTasks = computed(() => {
   const q = query.value.trim().toLocaleLowerCase().replace(/^[#@]/, '')
   const map = accountsMap()
@@ -278,8 +316,7 @@ const filteredTasks = computed(() => {
   const mode = exploreFilter.value
 
   return state.tasks.filter((t) => {
-    if (t.joined && t.owner !== '林以安') return false
-    if (t.status === '已完成' || t.status === '已結束' || t.closed) return false
+    if (!available(t,range,clock.value)) return false
     if (mode === 'saved') {
       if (!savedSet.has(t.id)) return false
     } else {
@@ -287,7 +324,7 @@ const filteredTasks = computed(() => {
       if (mode === 'personal' && t.type !== 'personal') return false
     }
     if (!q) return true
-    return [t.id, t.title, t.desc, t.owner, map[t.owner] || ''].some((v) =>
+    return [t.id, t.title, t.desc,t.tags||'', t.owner, map[t.owner] || ''].some((v) =>
       String(v).toLocaleLowerCase().includes(q)
     )
   })
@@ -307,7 +344,7 @@ const matchedAccounts = computed(() => {
 
 const sortedActivityTasks = computed(() =>
   state.tasks
-    .filter(hasTaskActivity)
+    .filter(t=>!t.removed&&(hasTaskActivity(t)||t.participated||t.application))
     .sort(
       (a, b) =>
         (Number(b.activitySequence) || 0) - (Number(a.activitySequence) || 0) ||
@@ -338,7 +375,7 @@ const profileEntries = computed(() => {
   const journeys = []
   const privateEntries = []
   for (const t of tasks) {
-    if (t.type === 'personal') {
+    {
       for (const r of t.completions || []) {
         const entry = {
           ...t,
@@ -349,13 +386,12 @@ const profileEntries = computed(() => {
           public: r.public,
           date: (r.time || '').slice(0, 10),
         }
-        ;(r.public ? journeys : privateEntries).push(entry)
+        entry.hiddenByTask=r.public && t.participationPublic===false
+        ;(entry.hiddenByTask||!r.public?privateEntries:journeys).push(entry)
       }
-    } else if (t.reflection) {
-      const entry = { ...t, key: 'result:' + t.id }
-      ;(t.public ? journeys : privateEntries).push(entry)
     }
   }
+  for(const list of [journeys,privateEntries])list.sort((a,b)=>Date.parse(b.record.time)-Date.parse(a.record.time))
   return { tasks, journeys, privateEntries }
 })
 
@@ -368,7 +404,7 @@ function snapshotFor(task) {
     avatar: p.avatar || '',
     age: ageOf(p.dob),
     regions: p.regions || '',
-    bio: p.bio || '',
+    traits:[...(p.traits||[])],bio: p.bio || '',
     sex: task.genderRule ? p.sex : undefined,
     sentAt: new Date().toISOString(),
   }
@@ -376,6 +412,8 @@ function snapshotFor(task) {
 
 function previewMessage(key) {
   const task = state.tasks.find((t) => 'task-' + t.id === key)
+  if(task?.left&&!task.application)return '已退出'
+  if(task?.application?.status==='withdrawn')return '已撤銷'
   if (task && !task.joined && task.application) {
     return task.application.status === 'pending'
       ? '申請已送出，等待審核'
@@ -433,6 +471,12 @@ function finishJoin(task) {
   }
   task.participated = true
   task.participationPublic = task.participationPublic !== false
+  task.removed=false
+  if(task.left){task.left=false;delete task.frozen}
+  if(task.type==='group'){
+    const list=state.messages['task-'+task.id]??=[]
+    list.push({welcome:true,name:'林以安',text:'歡迎 '+displayName('林以安')+' 加入任務',time:new Date().toISOString()})
+  }
   task.joined = true
   task.activityUnread = true
   touchTaskActivity(task)
@@ -465,6 +509,7 @@ function toggleSaveTask(taskId) {
  */
 function getTaskJoinIssue(task) {
   if (!task || task.joined || task.owner === '林以安') return null
+  if(Date.parse(start(task))>Date.now())return {code:'early',label:'尚未開放',toast:'報名尚未開始'}
   if (task.status === '已完成' || task.status === '已結束' || task.closed) {
     return { code: 'closed', label: '已結束', toast: '此任務已結束招募。' }
   }
@@ -589,6 +634,7 @@ function commitApplicationSnapshot(taskId, onConfirmed) {
 function submitReviewApplication(taskId, note) {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task) return
+  archive(task)
   task.application = {
     status: 'pending',
     answers: note ? [{ question: '申請留言', answer: note }] : [],
@@ -610,7 +656,8 @@ function submitQuestionnaire(taskId, answers, skipped = false) {
     closeModal()
     finishJoin(task)
   } else {
-    task.application = { status: 'pending', answers }
+    archive(task)
+    task.application={status:"pending",answers}
     task.activityUnread = true
     touchTaskActivity(task)
     saveState()
@@ -621,7 +668,8 @@ function submitQuestionnaire(taskId, answers, skipped = false) {
 
 function simulateReviewResult(taskId, approve) {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task) return
+  refresh()
+  if (!task||ended(task)||task.application?.status!=='pending') return
   if (approve) {
     if (isTaskFull(task)) {
       showToast('人數已滿，無法通過。')
@@ -651,7 +699,7 @@ function publishTask(formPayload) {
     showToast('請填寫名稱與內容。')
     return false
   }
-  if (!from || !to || new Date(to) <= new Date(from)) {
+  if (from && to && new Date(to) <= new Date(from)) {
     showToast('結束時間需晚於開始時間。')
     return false
   }
@@ -659,8 +707,10 @@ function publishTask(formPayload) {
     showToast('請填寫完成條件。')
     return false
   }
-  if (!isPersonal && formPayload.deadline && new Date(formPayload.deadline) > new Date(formPayload.startAt)) {
-    showToast('報名截止不能晚於開始時間。')
+  if(tags(formPayload.tags).length>3){showToast('最多 3 個任務標籤');return false}
+  const {deadline,registrationStart}=formPayload
+  if (!isPersonal && ((deadline&&registrationStart&&deadline<=registrationStart)||(to&&((deadline&&deadline>to)||(registrationStart&&registrationStart>=to))))) {
+    showToast('請檢查報名起訖與活動結束時間。')
     return false
   }
   if (!isPersonal && formPayload.minAge && formPayload.maxAge && Number(formPayload.minAge) > Number(formPayload.maxAge)) {
@@ -690,7 +740,7 @@ function publishTask(formPayload) {
     id: nextId,
     title: formPayload.title.trim(),
     desc: formPayload.desc.trim(),
-    date: from.slice(0, 10),
+    publishedAt:new Date().toISOString(),date: from.slice(0, 10),
     capacity,
     media: [...(formPayload.media || [])],
     reviewMode: isPersonal ? 'no' : formPayload.reviewMode,
@@ -722,6 +772,7 @@ function publishTask(formPayload) {
 }
 
 function sendMessage(roomKey, text, media = []) {
+  refresh();const target=state.tasks.find(t=>'task-'+t.id===roomKey);if(target&&(!target.joined||ended(target)))return false
   const cleanText = text.trim()
   if (!cleanText && !media.length) return false
   state.messages[roomKey] ??= []
@@ -829,6 +880,11 @@ function addPersonalFaq(taskId, q, a) {
 function leaveTask(taskId) {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task || task.owner === '林以安') return
+  refresh()
+  if(!task.joined||ended(task))return
+  if(task.poll?.eligible)revoke(task.poll,'me')
+  task.left=true
+  task.frozen=JSON.parse(JSON.stringify(task.type==='personal'?task.feed||[]:state.messages['task-'+task.id]||[]))
   task.joined = false
   task.participated = true
   task.people = Math.max(0, task.people - 1)
@@ -839,7 +895,7 @@ function leaveTask(taskId) {
   showToast('已退出任務。')
 }
 
-function saveProfile({ name, regions, sex, dob, confirmDob, bio, avatar, onSaved }) {
+function saveProfile({ name, regions, sex, dob, confirmDob, bio, traits=[], avatar, onSaved }) {
   const existing = state.profile || {}
   const cleanName = name.trim()
   const cleanRegions = regions.trim()
@@ -862,7 +918,7 @@ function saveProfile({ name, regions, sex, dob, confirmDob, bio, avatar, onSaved
     sex,
     dob: finalDob,
     complete: true,
-    bio: bio.trim(),
+    bio: bio.trim(),traits,
     avatar,
   }
   saveState()
@@ -932,30 +988,10 @@ function updateTaskDetails(taskId, { title, desc, place, capacity, condition }) 
 function setTaskStatus(taskId, mode) {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task || task.owner !== '林以安') return false
-  if (mode === 'completed') {
-    if (task.type === 'personal') {
-      task.closed = true
-      task.status = '已結束'
-      showToast('已結束開放此個人任務。')
-    } else {
-      task.status = '已完成'
-      delete task.closed
-      showToast('已將團體任務標記為已完成，參與者現可記錄足跡心得。')
-    }
-  } else if (mode === 'closed') {
-    task.closed = true
-    task.status = '已結束'
-    showToast('已停止招募並從探索頁下架。')
-  } else if (mode === 'open') {
-    delete task.closed
-    task.status =
-      task.type === 'personal'
-        ? '開放中'
-        : Number(task.people) > 1
-          ? '進行中'
-          : '招募中'
-    showToast('已重新開放任務。')
-  }
+  if(ended(task))return false
+  if(mode==='completed'&&task.type==='group')return propose(task)
+  if(mode==='completed')task.status='已結束'
+  else task.closed=mode==='closed'
   touchTaskActivity(task)
   saveState()
   return true
@@ -968,11 +1004,9 @@ function saveTaskResult(taskId, { reflection, media, isPublic }) {
     showToast('請先寫下一點成果與心得。')
     return false
   }
-  task.resultMedia = [...(media || [])]
-  task.reflection = clean
-  task.public = !!isPublic
-  task.participated = true
-  task.status = '已完成'
+  task.completions??=[]
+  task.completions.push({id:crypto.randomUUID(),text:clean,media:[...(media||[])],public:!!isPublic,time:new Date().toISOString()})
+  task.participated=true
   saveState()
   closeModal()
   showToast('成果已儲存。')
@@ -992,7 +1026,7 @@ function savePersonalRecord(taskId, recordId, { text, media, isPublic }) {
   record.public = !!isPublic
   record.media = [...(media || [])]
   const feedEntry = task.feed?.find((f) => f.id === record.id)
-  if (feedEntry) {
+  if (feedEntry && !ended(task)) {
     feedEntry.text = clean
     feedEntry.media = record.media
   }
@@ -1070,8 +1104,13 @@ window.addEventListener('hashchange', () => {
   if (isAuthenticated.value) syncFromHash()
 })
 
+refresh()
+const ticker=setInterval(refresh,30000)
+window.addEventListener('focus',refresh)
+if(import.meta.hot)import.meta.hot.dispose(()=>{clearInterval(ticker);window.removeEventListener('focus',refresh)})
 export function useAppStore() {
   return {
+    tags,ended,range,clock,propose,vote,canDelete,saveState,refresh,
     state,
     authUsers,
     currentUser,

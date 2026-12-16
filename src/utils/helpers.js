@@ -50,7 +50,7 @@ export async function passwordHash(password, salt) {
 }
 
 export function personalOpen(task, now = new Date()) {
-  if (!task || task.closed || task.status === '已結束' || task.status === '已完成') {
+  if (!task || (!task.joined && task.closed) || task.status === '已結束' || task.status === '已完成') {
     return false
   }
   return (
