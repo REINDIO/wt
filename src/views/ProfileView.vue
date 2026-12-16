@@ -1,5 +1,6 @@
 <script setup>
-import { computed, watch } from 'vue'
+import {computed,watch,ref} from 'vue'
+import TaskFacts from '../components/TaskFacts.vue'
 import { useAppStore } from '../stores/appStore.js'
 import { TASK_TYPES } from '../data/seed.js'
 import { ageOf, isRecordEntry } from '../utils/helpers.js'
@@ -31,6 +32,24 @@ const tabs = computed(() => {
   return base
 })
 
+const hiddenTab=ref(false),manage=ref(false),chosen=ref([])
+let touch=0
+function swipe(e){
+ if(store.profileTab.value!=='private'||manage.value||selectedItem.value)return
+ const dx=e.changedTouches[0].clientX-touch
+ if(Math.abs(dx)>65)hiddenTab.value=dx<0
+}
+function applyVisibility(){
+ const list=entries.value.tasks.filter(t=>chosen.value.includes(t.id))
+ if(list.some(t=>t.participationPublic!==false)&&!confirm('隱藏後，公開心得會一起隱藏，好友也看不到你的參與頭像。是否繼續？'))return
+ for(const t of list)store.toggleTaskParticipationPublic(t.id,t.participationPublic===false)
+ manage.value=false;chosen.value=[]
+}
+function posts(task){
+ return [...entries.value.journeys,...(store.visitorMode.value?[]:entries.value.privateEntries)].filter(x=>x.id===task.id).sort((a,b)=>Date.parse(b.record.time)-Date.parse(a.record.time))
+}
+function jump(id){document.getElementById('post-'+id)?.scrollIntoView({block:'center'})}
+watch([hiddenTab,store.profileTab,store.visitorMode],()=>{manage.value=false;chosen.value=[];store.profileFocusKey.value=null})
 const shownItems = computed(() => {
   if (store.profileTab.value === 'portfolio') return entries.value.journeys
   if (store.profileTab.value === 'records') {
@@ -38,6 +57,7 @@ const shownItems = computed(() => {
       .filter((t) => t.participationPublic !== false)
       .map((t) => ({ ...t, key: 'task:' + t.id }))
   }
+if(hiddenTab.value)return entries.value.tasks.filter(t=>t.participationPublic===false).map(t=>({...t,key:'task:'+t.id}))
   return entries.value.privateEntries
 })
 
@@ -47,7 +67,7 @@ const selectedItem = computed(
 
 const isJourneyMode = computed(
   () =>
-    store.profileTab.value === 'portfolio' || store.profileTab.value === 'private'
+store.profileTab.value==='portfolio'||(store.profileTab.value==='private'&&!hiddenTab.value)
 )
 
 const selectedIndex = computed(() =>
@@ -108,7 +128,7 @@ function onEditSelectedTask() {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[760px] px-3.5 py-3 sm:px-6 sm:py-[18px]">
+  <div @touchstart="touch=$event.touches[0].clientX" @touchend="swipe" class="mx-auto w-full max-w-[760px] px-3.5 py-3 sm:px-6 sm:py-[18px]">
     <!-- 旅程文章閱讀視圖 -->
     <article
       v-if="selectedItem && isJourneyMode"
@@ -236,7 +256,7 @@ function onEditSelectedTask() {
               {{ info.name }}
             </h1>
             <p class="m-0 text-xs leading-relaxed whitespace-pre-wrap break-words text-[#333333] sm:text-[13px]">
-              {{ info.bio }}
+{{info.bio}}<br>{{info.traits?.map(x=>'#'+x).join(' ')}}
             </p>
           </div>
         </div>
@@ -336,6 +356,14 @@ function onEditSelectedTask() {
         </button>
       </div>
 
+<div v-if="store.profileTab.value==='private'" class="wt-row justify-center">
+<button v-for="v in [false,true]" :key="String(v)" class="wt" :aria-pressed="hiddenTab===v" @click="hiddenTab=v">{{v?'參與任務':'旅程紀錄'}}</button>
+<template v-if="hiddenTab&&!selectedItem">
+<button class="wt primary fixed bottom-24 right-5 z-30 shadow-lg" aria-label="編輯隱藏任務" @click="manage=!manage;chosen=[]">{{manage?'取消':'✎ 編輯'}}</button>
+<section class="wt-panel w-full" v-if="manage">
+<label v-for="t in entries.tasks" :key="t.id" class="block py-2"><input type="checkbox" v-model="chosen" :value="t.id"> {{t.participationPublic===false?'恢復公開':'隱藏'}} · {{t.title}}</label>
+<button class="wt primary" :disabled="!chosen.length" @click="applyVisibility">套用變更 ({{chosen.length}})</button>
+</section></template></div>
       <!-- 參與任務單筆詳情 -->
       <article
         v-if="selectedItem"
@@ -371,13 +399,7 @@ function onEditSelectedTask() {
             {{ selectedItem.title }}
           </h2>
           <p class="text-sm leading-[1.8] whitespace-pre-wrap break-words text-[#141414]">
-            {{
-              selectedItem.record
-                ? selectedItem.reflection
-                : store.profileTab.value === 'records'
-                  ? selectedItem.desc
-                  : selectedItem.reflection || selectedItem.desc
-            }}
+{{selectedItem.desc}}
           </p>
 
           <MediaGallery
@@ -389,47 +411,14 @@ function onEditSelectedTask() {
             "
           />
 
-          <div
-            v-if="!store.visitorMode.value"
-            class="mt-5 flex flex-wrap gap-2.5"
-          >
-            <button
-              v-if="selectedItem.record"
-              type="button"
-              class="min-h-[44px] rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm text-[#141414] hover:bg-[#ededed]"
-              @click="
-                store.openModal('editPersonalRecord', {
-                  taskId: selectedItem.id,
-                  recordId: selectedItem.record.id,
-                })
-              "
-            >
-              編輯這次紀錄
-            </button>
-            <template v-else>
-              <button
-                type="button"
-                class="min-h-[44px] rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm text-[#141414] hover:bg-[#ededed]"
-                @click="
-                  store.toggleTaskParticipationPublic(selectedItem.id);
-                  store.profileFocusKey.value = null
-                "
-              >
-                {{
-                  selectedItem.participationPublic === false
-                    ? '公開參與任務'
-                    : '隱藏任務'
-                }}
-              </button>
-              <button
-                type="button"
-                class="min-h-[44px] rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm text-[#141414] hover:bg-[#ededed]"
-                @click="onEditSelectedTask"
-              >
-                {{ selectedItem.type === 'personal' ? '前往任務動態' : '編輯成果' }}
-              </button>
-            </template>
-          </div>
+<TaskFacts :task="selectedItem"/>
+<button class="wt primary" v-if="!store.visitorMode.value" @click="store.openModal('editResult',{taskId:selectedItem.id})">新增心得</button>
+<details class="wt-panel"><summary>目錄 · {{posts(selectedItem).length}} 篇心得</summary>
+<button v-for="x in posts(selectedItem)" class="block truncate w-full text-left py-2" :key="x.key" @click="jump(x.record.id)">{{x.date}} · {{x.reflection}}</button></details>
+<section class="wt-panel" v-for="x in posts(selectedItem)" :id="'post-'+x.record.id" :key="x.key">
+<small>{{x.date}} · {{x.hiddenByTask?'因任務隱藏而暫時不公開':x.public?'公開':'私人'}}</small>
+<p class="whitespace-pre-wrap break-words">{{x.reflection}}</p><MediaGallery :items="x.resultMedia||[]"/>
+<button class="underline" v-if="!store.visitorMode.value" @click="store.openModal('editPersonalRecord',{taskId:x.id,recordId:x.record.id})">編輯心得</button></section>
         </div>
       </article>
 
@@ -444,6 +433,7 @@ function onEditSelectedTask() {
             @click="openItem(item.key)"
           >
             <span class="flex min-w-0 flex-1 flex-col gap-1.5">
+<small v-if="item.hiddenByTask">因任務隱藏而暫時不公開</small>
               <strong class="line-clamp-2 text-base font-semibold leading-snug break-words">
                 {{ item.title }}
               </strong>
@@ -505,6 +495,7 @@ function onEditSelectedTask() {
                     :empty-record="isRecordEntry(item)"
                     media-class="absolute inset-0 h-full w-full object-cover"
                   />
+<span class="absolute right-1 bottom-1 bg-white rounded-md px-2 py-1 text-xs">{{posts(item).length}} 篇</span>
                 </span>
                 <strong class="block truncate text-[11px] font-semibold leading-[18px] sm:text-xs">
                   {{ item.title }}
@@ -514,14 +505,7 @@ function onEditSelectedTask() {
                 </small>
               </button>
 
-              <button
-                v-if="!store.visitorMode.value"
-                type="button"
-                class="block min-h-[36px] border-0 bg-transparent py-1.5 text-xs text-[#737373] hover:text-[#141414]"
-                @click="store.toggleTaskParticipationPublic(item.id, false)"
-              >
-                隱藏任務
-              </button>
+
             </div>
           </template>
           <div v-else class="col-span-full py-10 text-center text-[13px] text-[#737373]">
@@ -529,14 +513,7 @@ function onEditSelectedTask() {
           </div>
         </div>
 
-        <button
-          v-if="!store.visitorMode.value"
-          type="button"
-          class="mt-3 min-h-[40px] rounded-xl border-0 bg-transparent px-0 py-2 text-[13px] text-[#737373] hover:text-[#141414]"
-          @click="store.openModal('manageHiddenTasks')"
-        >
-          管理已隱藏任務
-        </button>
+
       </template>
     </template>
   </div>
