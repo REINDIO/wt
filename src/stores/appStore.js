@@ -1,4 +1,4 @@
-import { reactive, ref, computed } from 'vue'
+import { reactive, ref, computed, toRaw } from 'vue'
 import { BASE_ACCOUNTS, createSeedState, normalizeTasksState } from '../data/seed.js'
 import {
   ageOf,
@@ -1042,7 +1042,7 @@ function handleFriendAction(name, action) {
 }
 
 function resetDemoData() {
-  const retainedProfile = state.profile ? structuredClone(state.profile) : undefined
+  const retainedProfile = state.profile ? structuredClone(toRaw(state.profile)) : undefined
   const fresh = createSeedState()
   if (retainedProfile) fresh.profile = retainedProfile
   replaceState(fresh)
