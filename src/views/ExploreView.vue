@@ -1,6 +1,6 @@
 <script setup>
 import DateFilter from '../components/DateFilter.vue'
-import { available } from '../utils/rules.js'
+import {available} from '../utils/rules.js'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useAppStore } from '../stores/appStore.js'
 import { TASK_TYPES } from '../data/seed.js'
@@ -31,7 +31,7 @@ const currentTask = computed(() => {
 })
 
 const isExpanded = computed(
-  () => !!currentTask.value && store.expandedTaskId.value === currentTask.value.id,
+  () => !!currentTask.value && store.expandedTaskId.value === currentTask.value.id
 )
 
 const accounts = computed(() => store.accountsMap())
@@ -39,7 +39,9 @@ const accounts = computed(() => store.accountsMap())
 const savedCount = computed(() => {
   const saved = new Set(store.state.savedTaskIds || [])
   return store.state.tasks.filter(
-    (t) => saved.has(t.id) && available(t, store.range, store.clock.value),
+    (t) =>
+      saved.has(t.id) &&
+      available(t,store.range,store.clock.value)
   ).length
 })
 
@@ -58,7 +60,7 @@ function setFilter(key) {
 
 const joinIssue = computed(() => store.getTaskJoinIssue(currentTask.value))
 const isCurrentSaved = computed(
-  () => !!currentTask.value && store.isTaskSaved(currentTask.value.id),
+  () => !!currentTask.value && store.isTaskSaved(currentTask.value.id)
 )
 
 const joinLabel = computed(() => {
@@ -94,7 +96,7 @@ watch(
   () => {
     measureLongContent()
   },
-  { immediate: true },
+  { immediate: true }
 )
 
 let resizeTimer = null
@@ -178,11 +180,7 @@ function onPointerUp(e) {
   }
   pointerStart = null
 }
-const peers = computed(() =>
-  (currentTask.value?.members || []).filter(
-    (m) => m.public && store.acceptedFriends.value.some((f) => f.name === m.name),
-  ),
-)
+const peers=computed(()=> (currentTask.value?.members||[]).filter(m=>m.public&&store.acceptedFriends.value.some(f=>f.name===m.name)))
 </script>
 
 <template>
@@ -239,7 +237,7 @@ const peers = computed(() =>
       </button>
     </div>
 
-    <DateFilter />
+<DateFilter/>
     <!-- 類型與收藏篩選列 -->
     <div
       role="tablist"
@@ -260,8 +258,7 @@ const peers = computed(() =>
         "
         @click="setFilter(opt.key)"
       >
-        {{ opt.label
-        }}<template v-if="opt.key === 'saved' && savedCount"> ({{ savedCount }})</template>
+        {{ opt.label }}<template v-if="opt.key === 'saved' && savedCount"> ({{ savedCount }})</template>
       </button>
     </div>
 
@@ -277,7 +274,9 @@ const peers = computed(() =>
         class="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[#e3e3e3] bg-white px-2.5 py-1 text-xs text-[#141414] hover:bg-[#ededed]"
         @click="store.openAccountModal(name)"
       >
-        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#eeeeee] text-xs">
+        <span
+          class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#eeeeee] text-xs"
+        >
           {{ name[0] }}
         </span>
         <span>
@@ -322,9 +321,7 @@ const peers = computed(() =>
           <div
             class="absolute top-3 left-4 z-10 flex max-w-[68%] flex-wrap items-center gap-1.5 sm:top-[18px] sm:left-5"
           >
-            <span
-              class="rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-medium text-[#161616]"
-            >
+            <span class="rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-medium text-[#161616]">
               {{ TASK_TYPES[currentTask.type] || '任務' }}
             </span>
             <span class="rounded-full bg-white/92 px-2.5 py-1 text-[11px] text-[#333333]">
@@ -370,26 +367,10 @@ const peers = computed(() =>
             :media="currentTask.media?.[0] || null"
             media-class="absolute inset-0 h-full w-full object-cover"
           />
-          <div class="absolute bottom-2 left-3 right-3 flex items-center text-xs gap-1">
-            <button
-              v-for="m in peers.slice(0, 3)"
-              :key="m.name"
-              :title="m.name"
-              class="rounded-full border-2 border-white bg-stone-200 size-8 -mr-2 overflow-hidden"
-              @click.stop="store.openFriendProfile(m.name)"
-            >
-              <img v-if="m.avatar" :src="m.avatar" /><template v-else>{{ m.name[0] }}</template>
-            </button>
-            <span v-if="peers.length > 3" class="bg-white rounded-full px-2"
-              >+{{ peers.length - 3 }}</span
-            >
-            <span
-              v-for="tag in store.tags(currentTask.tags)"
-              :key="tag"
-              class="ml-1 bg-white/95 rounded-md px-2 py-1 truncate"
-              >#{{ tag }}</span
-            >
-          </div>
+<div class="absolute bottom-2 left-3 right-3 flex items-center text-xs gap-1">
+<button v-for="m in peers.slice(0,3)" :key="m.name" :title="m.name" class="rounded-full border-2 border-white bg-stone-200 size-8 -mr-2 overflow-hidden" @click.stop="store.openFriendProfile(m.name)"><img v-if="m.avatar" :src="m.avatar"><template v-else>{{m.name[0]}}</template></button>
+<span v-if="peers.length>3" class="bg-white rounded-full px-2">+{{peers.length-3}}</span>
+<span v-for="tag in store.tags(currentTask.tags)" :key="tag" class="ml-1 bg-white/95 rounded-md px-2 py-1 truncate">#{{tag}}</span></div>
         </div>
 
         <!-- 卡片資訊主體 -->
@@ -475,7 +456,10 @@ const peers = computed(() =>
           </div>
 
           <!-- 卡片底部按鈕區 -->
-          <div class="grid grid-rows-[38px_46px] gap-1.5" :class="isExpanded ? 'mt-3' : 'm-0'">
+          <div
+            class="grid grid-rows-[38px_46px] gap-1.5"
+            :class="isExpanded ? 'mt-3' : 'm-0'"
+          >
             <div class="flex items-center justify-between">
               <!-- 小提示：多張卡片時可點左右切換（除了滑動與方向鍵，桌機滑鼠更順手） -->
               <div
@@ -491,11 +475,7 @@ const peers = computed(() =>
                   ←
                 </button>
                 <span>
-                  {{
-                    (((store.cardIndex.value % taskList.length) + taskList.length) %
-                      taskList.length) +
-                    1
-                  }}/{{ taskList.length }}
+                  {{ (((store.cardIndex.value % taskList.length) + taskList.length) % taskList.length) + 1 }}/{{ taskList.length }}
                 </span>
                 <button
                   type="button"

@@ -20,7 +20,11 @@ const { openAccountModal } = useAppStore()
       aria-label="查看報名頭貼帳號"
       @click="openAccountModal('林以安')"
     >
-      <img :src="snapshot.avatar" alt="報名頭貼" class="h-full w-full object-cover" />
+      <img
+        :src="snapshot.avatar"
+        alt="報名頭貼"
+        class="h-full w-full object-cover"
+      />
     </button>
     <dl class="my-2 grid grid-cols-[85px_1fr] sm:grid-cols-[110px_1fr] gap-2 text-[13px]">
       <dt class="text-[#777777]">暱稱／帳號</dt>
@@ -39,9 +43,7 @@ const { openAccountModal } = useAppStore()
 
       <dt class="text-[#777777]">自介</dt>
       <dd class="m-0 whitespace-pre-wrap break-words">{{ snapshot.bio || '未填寫' }}</dd>
-      <dt>特質</dt>
-      <dd>{{ snapshot.traits?.join('、') || '未填寫' }}</dd>
-    </dl>
+    <dt>特質</dt><dd>{{snapshot.traits?.join('、')||'未填寫'}}</dd></dl>
     <small class="block text-[11px] text-[#737373]">版本：{{ snapshot.sentAt }}</small>
   </div>
 </template>

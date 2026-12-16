@@ -15,7 +15,7 @@ const form = reactive({
   region: '',
   place: '',
   // 團體設定
-  registrationStart: '',
+  registrationStart:'',
   startAt: '',
   endAt: '',
   deadline: '',
@@ -47,7 +47,7 @@ watch(
     if (type === 'group' && reviewMode === 'yes' && !form.questions.length) {
       form.questions.push('')
     }
-  },
+  }
 )
 
 function addQuestion() {
@@ -161,6 +161,7 @@ function onSubmit() {
             <input
               v-model="form.startAt"
               type="datetime-local"
+
               class="mt-1.5 block w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] font-normal text-[#141414] sm:text-sm"
             />
           </label>
@@ -169,14 +170,13 @@ function onSubmit() {
             <input
               v-model="form.endAt"
               type="datetime-local"
+
               class="mt-1.5 block w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] font-normal text-[#141414] sm:text-sm"
             />
           </label>
         </div>
 
-        <label class="block text-sm mt-3"
-          >報名開始（選填）<input class="wt" v-model="form.registrationStart" type="datetime-local"
-        /></label>
+<label class="block text-sm mt-3">報名開始（選填）<input class="wt" v-model="form.registrationStart" type="datetime-local"></label>
         <label class="mt-3 block text-[13px] font-semibold">
           報名截止（選填）
           <input
@@ -244,7 +244,10 @@ function onSubmit() {
         </label>
 
         <!-- 篩選問卷編輯器 -->
-        <section v-if="form.reviewMode === 'yes'" class="mt-3.5 border-t border-[#e3e3e3] pt-2">
+        <section
+          v-if="form.reviewMode === 'yes'"
+          class="mt-3.5 border-t border-[#e3e3e3] pt-2"
+        >
           <div v-for="(_, idx) in form.questions" :key="idx" class="mt-3">
             <label :for="'q-' + idx" class="mb-1 block text-xs font-medium text-[#737373]">
               問題 {{ idx + 1 }}
@@ -332,6 +335,7 @@ function onSubmit() {
             <input
               v-model="form.openFrom"
               type="datetime-local"
+
               class="mt-1.5 block w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] font-normal text-[#141414] sm:text-sm"
             />
           </label>
@@ -340,6 +344,7 @@ function onSubmit() {
             <input
               v-model="form.openUntil"
               type="datetime-local"
+
               class="mt-1.5 block w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] font-normal text-[#141414] sm:text-sm"
             />
           </label>
@@ -398,7 +403,7 @@ function onSubmit() {
       </label>
 
       <label class="mt-3 block text-[13px] font-semibold">
-        任務標籤（逗號分隔，最多 3 個） {{ store.tags(form.tags).length }}/3
+任務標籤（逗號分隔，最多 3 個） {{ store.tags(form.tags).length }}/3
         <input
           v-model="form.tags"
           maxlength="100"

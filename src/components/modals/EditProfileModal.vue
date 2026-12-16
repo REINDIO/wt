@@ -20,8 +20,7 @@ const form = reactive({
   dob: info.dob || '',
   confirmDob: false,
   name: info.name || '林以安',
-  traits: (info.traits || []).join('，'),
-  bio: info.bio || '',
+  traits:(info.traits||[]).join('，'),bio: info.bio || '',
 })
 
 const hasLockedDob = !!info.dob
@@ -39,8 +38,7 @@ function onSubmit() {
     sex: form.sex,
     dob: form.dob,
     confirmDob: form.confirmDob,
-    traits: store.tags(form.traits),
-    bio: form.bio,
+    traits:store.tags(form.traits),bio: form.bio,
     avatar: form.avatar,
     onSaved: store.modal.props?.onSaved,
   })
@@ -80,7 +78,9 @@ function onSubmit() {
       </div>
 
       <div>
-        <label for="profile-sex" class="mb-1 block text-[13px] font-medium"> 生理性別 </label>
+        <label for="profile-sex" class="mb-1 block text-[13px] font-medium">
+          生理性別
+        </label>
         <select
           id="profile-sex"
           v-model="form.sex"
@@ -101,7 +101,9 @@ function onSubmit() {
 
       <template v-else>
         <div>
-          <label for="profile-dob" class="mb-1 block text-[13px] font-medium"> 出生年月日 </label>
+          <label for="profile-dob" class="mb-1 block text-[13px] font-medium">
+            出生年月日
+          </label>
           <input
             id="profile-dob"
             v-model="form.dob"
@@ -128,7 +130,9 @@ function onSubmit() {
       </template>
 
       <div>
-        <label for="display-name" class="mb-1 block text-[13px] font-medium"> 顯示名稱 </label>
+        <label for="display-name" class="mb-1 block text-[13px] font-medium">
+          顯示名稱
+        </label>
         <input
           id="display-name"
           v-model="form.name"
@@ -139,26 +143,11 @@ function onSubmit() {
       </div>
 
       <div>
-        <label>特質標籤（選填，逗號分隔）<input class="wt" v-model="form.traits" /></label>
-        <div class="wt-row mb-3">
-          <button
-            type="button"
-            class="wt"
-            v-for="x of ['慢熟', '健談', '細心', '行動派', '隨和']"
-            :key="x"
-            :aria-pressed="store.tags(form.traits).includes(x)"
-            @click="
-              form.traits = (
-                store.tags(form.traits).includes(x)
-                  ? store.tags(form.traits).filter((v) => v !== x)
-                  : [...store.tags(form.traits), x]
-              ).join('，')
-            "
-          >
-            {{ x }}
-          </button>
-        </div>
-        <label for="profile-bio" class="mb-1 block text-[13px] font-medium"> 簡介 </label>
+        <label>特質標籤（選填，逗號分隔）<input class="wt" v-model="form.traits"></label>
+<div class="wt-row mb-3"><button type="button" class="wt" v-for="x of ['慢熟','健談','細心','行動派','隨和']" :key="x" :aria-pressed="store.tags(form.traits).includes(x)" @click="form.traits=(store.tags(form.traits).includes(x)?store.tags(form.traits).filter(v=>v!==x):[...store.tags(form.traits),x]).join('，')">{{x}}</button></div>
+<label for="profile-bio"  class="mb-1 block text-[13px] font-medium">
+          簡介
+        </label>
         <textarea
           id="profile-bio"
           v-model="form.bio"
