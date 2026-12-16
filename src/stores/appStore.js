@@ -465,6 +465,7 @@ function openFriendChat(name) {
 }
 
 function finishJoin(task) {
+  refresh();if(ended(task)||task.joined)return
   if (isTaskFull(task)) {
     showToast('任務人數已滿，無法加入。')
     return
@@ -472,7 +473,11 @@ function finishJoin(task) {
   task.participated = true
   task.participationPublic = task.participationPublic !== false
   task.removed=false
-  if(task.left){task.left=false;delete task.frozen}
+  if(task.left){
+    if(task.type==='personal')task.feed=task.frozen||[]
+    else state.messages['task-'+task.id]=task.frozen||[]
+    task.left=false;delete task.frozen
+  }
   if(task.type==='group'){
     const list=state.messages['task-'+task.id]??=[]
     list.push({welcome:true,name:'林以安',text:'歡迎 '+displayName('林以安')+' 加入任務',time:new Date().toISOString()})
@@ -762,6 +767,7 @@ function publishTask(formPayload) {
     icon: '',
   }
 
+  settle(newTask,Date.now())
   state.tasks.unshift(newTask)
   touchTaskActivity(newTask)
   saveState()
@@ -790,7 +796,7 @@ function sendMessage(roomKey, text, media = []) {
 
 function publishAnnouncement(taskId, text, media = []) {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task || task.owner !== '林以安' || !task.joined) return false
+  if (!task || ended(task) || task.owner !== '林以安' || !task.joined) return false
   const cleanText = text.trim()
   if (!cleanText) {
     showToast('請填寫公告內容。')
@@ -854,7 +860,7 @@ function completePersonalTask(taskId, { text, media, shared, isPublic }) {
 function askPersonalQuestion(taskId, questionText) {
   const task = state.tasks.find((t) => t.id === taskId)
   const clean = questionText.trim()
-  if (!task || !clean) return
+  if (!task || ended(task) || !clean) return
   task.queries ??= []
   task.queries.push({ text: clean, time: new Date().toISOString(), reply: '' })
   saveState()
@@ -863,14 +869,14 @@ function askPersonalQuestion(taskId, questionText) {
 function replyPersonalQuestion(taskId, qIndex, replyText) {
   const task = state.tasks.find((t) => t.id === taskId)
   const clean = replyText.trim()
-  if (!task?.queries?.[qIndex] || !clean) return
+  if (ended(task)||!task?.queries?.[qIndex] || !clean) return
   task.queries[qIndex].reply = clean
   saveState()
 }
 
 function addPersonalFaq(taskId, q, a) {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task || !q.trim() || !a.trim()) return
+  if (!task || ended(task) || !q.trim() || !a.trim()) return
   task.faq ??= []
   task.faq.push({ q: q.trim(), a: a.trim() })
   saveState()

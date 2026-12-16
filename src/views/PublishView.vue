@@ -340,7 +340,7 @@ function onSubmit() {
             />
           </label>
           <label class="block text-[13px] font-semibold">
-            截止時間
+            截止時間（選填）
             <input
               v-model="form.openUntil"
               type="datetime-local"

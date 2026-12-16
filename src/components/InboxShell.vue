@@ -337,7 +337,7 @@ function remove(){
               :key="(msg.time || '') + idx"
               class="max-w-[88%] px-3 py-2 text-[13px] whitespace-pre-wrap break-words sm:max-w-[85%]"
               :class="
-                msg.name === '林以安'
+                msg.welcome?'self-center text-stone-500':msg.name === '林以安'
                   ? 'self-end rounded-tl-[13px] rounded-bl-[13px] rounded-br-[13px] bg-[#e8e8e8]'
                   : 'self-start rounded-tr-[13px] rounded-br-[13px] rounded-bl-[13px] bg-[#f2f2f2]'
               "

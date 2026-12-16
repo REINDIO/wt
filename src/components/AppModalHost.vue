@@ -374,7 +374,7 @@ function onSubmitEditResult() {
         <!-- 4. 確認本次提供的報名資料 -->
         <div v-else-if="modalType === 'confirmSnapshot' && activeTask">
           <h2 class="mb-1 text-[23px] font-bold">
-            {{ activeTask.application ? '更新報名資料' : '確認本次提供的資料' }}
+            {{ activeTask.application?.status==='pending' ? '更新報名資料' : '確認本次提供的資料' }}
           </h2>
           <p class="mb-3 text-sm text-[#737373]">
             僅提供給「{{ store.displayName(activeTask.owner) }}」，不向其他參與者公開；不提供信箱與完整生日。
