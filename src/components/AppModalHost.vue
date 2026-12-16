@@ -60,7 +60,7 @@ const accountInfo = computed(() => {
 })
 
 const hiddenTasks = computed(() =>
-  store.profileEntries.value.tasks.filter((t) => t.participationPublic === false)
+  store.profileEntries.value.tasks.filter((t) => t.participationPublic === false),
 )
 
 watch(
@@ -92,15 +92,15 @@ watch(
       editTaskCapacity.value = activeTask.value.capacity ?? ''
       editTaskCondition.value = activeTask.value.condition || ''
     } else if (type === 'editPersonalRecord' && activeTask.value) {
-      const r = activeTask.value.completions?.find(
-        (x) => x.id === modalProps.value.recordId
-      )
+      const r = activeTask.value.completions?.find((x) => x.id === modalProps.value.recordId)
       editRunText.value = r?.text || ''
       editRunMedia.value = [...(r?.media || [])]
       editRunPublic.value = !!r?.public
       editRunBusy.value = false
     } else if (type === 'editResult' && activeTask.value) {
-editResultText.value='';editResultMedia.value=[];editResultPublic.value=false
+      editResultText.value = ''
+      editResultMedia.value = []
+      editResultPublic.value = false
       editResultBusy.value = false
     }
 
@@ -114,7 +114,7 @@ editResultText.value='';editResultMedia.value=[];editResultPublic.value=false
       el.close()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onBackdropClick(e) {
@@ -166,10 +166,7 @@ function onSubmitSnapshot() {
     store.showToast('請先確認本次提供的資料。')
     return
   }
-  store.commitApplicationSnapshot(
-    modalProps.value.taskId,
-    modalProps.value.onConfirmed
-  )
+  store.commitApplicationSnapshot(modalProps.value.taskId, modalProps.value.onConfirmed)
 }
 
 function onPendingUpdateSnapshot() {
@@ -208,7 +205,7 @@ function onSubmitAnnouncement() {
   store.publishAnnouncement(
     modalProps.value.taskId,
     announcementText.value,
-    announcementMedia.value
+    announcementMedia.value,
   )
 }
 
@@ -283,9 +280,7 @@ function onSubmitEditResult() {
         <!-- 1. 模擬信箱驗證 -->
         <div v-if="modalType === 'verify'">
           <h2 class="mb-3 text-[23px] font-bold">模擬信箱驗證</h2>
-          <p class="mb-5 text-sm text-[#444444]">
-            尚未寄出真實信件。此按鈕僅供測試驗證後的流程。
-          </p>
+          <p class="mb-5 text-sm text-[#444444]">尚未寄出真實信件。此按鈕僅供測試驗證後的流程。</p>
           <button
             type="button"
             class="min-h-[46px] w-full rounded-xl border border-[#161616] bg-[#161616] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#333333]"
@@ -303,9 +298,7 @@ function onSubmitEditResult() {
           </p>
           <form
             class="space-y-3"
-            @submit.prevent="
-              store.resetUserPassword({ email: resetEmail, password: resetPwd })
-            "
+            @submit.prevent="store.resetUserPassword({ email: resetEmail, password: resetPwd })"
           >
             <div>
               <label class="mb-1 block text-[13px] font-medium">測試信箱</label>
@@ -374,10 +367,14 @@ function onSubmitEditResult() {
         <!-- 4. 確認本次提供的報名資料 -->
         <div v-else-if="modalType === 'confirmSnapshot' && activeTask">
           <h2 class="mb-1 text-[23px] font-bold">
-            {{ activeTask.application?.status==='pending' ? '更新報名資料' : '確認本次提供的資料' }}
+            {{
+              activeTask.application?.status === 'pending' ? '更新報名資料' : '確認本次提供的資料'
+            }}
           </h2>
           <p class="mb-3 text-sm text-[#737373]">
-            僅提供給「{{ store.displayName(activeTask.owner) }}」，不向其他參與者公開；不提供信箱與完整生日。
+            僅提供給「{{
+              store.displayName(activeTask.owner)
+            }}」，不向其他參與者公開；不提供信箱與完整生日。
           </p>
           <SnapshotCard :snapshot="store.snapshotFor(activeTask)" />
           <label class="my-4 flex items-center gap-2.5 text-sm">
@@ -407,13 +404,10 @@ function onSubmitEditResult() {
             v-if="activeTask.applicationSnapshot"
             class="mb-4 rounded-xl border border-[#e3e3e3] p-3"
           >
-            <summary class="cursor-pointer text-sm font-medium">
-              本次報名資料
-            </summary>
+            <summary class="cursor-pointer text-sm font-medium">本次報名資料</summary>
             <SnapshotCard :snapshot="activeTask.applicationSnapshot" />
-
           </details>
-<ApplicationEdit :task="activeTask"/>
+          <ApplicationEdit :task="activeTask" />
           <div
             v-for="(ans, i) in activeTask.application?.answers || []"
             :key="i"
@@ -424,9 +418,7 @@ function onSubmitEditResult() {
           </div>
 
           <details class="mt-4 rounded-xl border border-[#e3e3e3] bg-[#fafafa] p-3">
-            <summary class="cursor-pointer text-sm font-medium">
-              原型測試：模擬發起人審核
-            </summary>
+            <summary class="cursor-pointer text-sm font-medium">原型測試：模擬發起人審核</summary>
             <div class="mt-3 flex gap-2.5">
               <button
                 type="button"
@@ -455,9 +447,7 @@ function onSubmitEditResult() {
           <p class="mb-4 text-sm text-[#444444]">{{ activeTask.title }}</p>
           <form
             class="space-y-3"
-            @submit.prevent="
-              store.submitReviewApplication(activeTask.id, reviewNote.trim())
-            "
+            @submit.prevent="store.submitReviewApplication(activeTask.id, reviewNote.trim())"
           >
             <div>
               <label for="app-note" class="mb-1 block text-[13px] font-medium">
@@ -621,7 +611,9 @@ function onSubmitEditResult() {
                   completionVisibility === 'private'
                     ? 'border-[#161616] bg-[#fafafa]'
                     : 'border-[#e3e3e3] bg-white',
-                  activeTask.owner === '林以安' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                  activeTask.owner === '林以安'
+                    ? 'cursor-not-allowed opacity-50'
+                    : 'cursor-pointer',
                 ]"
               >
                 <input
@@ -778,11 +770,7 @@ function onSubmitEditResult() {
               maxlength="2000"
               class="min-h-[110px] w-full resize-y rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
             />
-            <MediaEditor
-              v-model="editRunMedia"
-              :limit="6"
-              @busy-change="editRunBusy = $event"
-            />
+            <MediaEditor v-model="editRunMedia" :limit="6" @busy-change="editRunBusy = $event" />
             <label class="flex items-center gap-2.5 text-sm">
               <input
                 v-model="editRunPublic"
@@ -881,7 +869,7 @@ function onSubmitEditResult() {
                   : 'border-[#e3e3e3] bg-white hover:bg-[#ededed]'
               "
               @click="
-                modalProps.onSelect?.(entry.key);
+                modalProps.onSelect?.(entry.key)
                 store.closeModal()
               "
             >
@@ -912,7 +900,9 @@ function onSubmitEditResult() {
         <div v-else-if="modalType === 'confirmRemoveFriend'">
           <h2 class="mb-2 text-[23px] font-bold">刪除好友？</h2>
           <p class="mb-5 text-sm text-[#444444]">
-            確定要將「{{ store.displayName(modalProps.name) }}」移出好友名單嗎？刪除後無法繼續傳訊息，需要重新申請並經對方同意。
+            確定要將「{{
+              store.displayName(modalProps.name)
+            }}」移出好友名單嗎？刪除後無法繼續傳訊息，需要重新申請並經對方同意。
           </p>
           <div class="flex gap-2.5">
             <button
@@ -926,7 +916,7 @@ function onSubmitEditResult() {
               type="button"
               class="min-h-[44px] flex-1 rounded-xl border border-[#161616] bg-[#161616] px-4 py-2 text-sm font-semibold text-white hover:bg-[#333333]"
               @click="
-                store.handleFriendAction(modalProps.name, 'remove');
+                store.handleFriendAction(modalProps.name, 'remove')
                 store.closeModal()
               "
             >
@@ -955,9 +945,7 @@ function onSubmitEditResult() {
 
         <!-- 20. 原型說明 -->
         <div v-else-if="modalType === 'rules'">
-          <div class="mb-2 text-[11px] tracking-[3px] text-[#737373]">
-            WANTOO / V1.0 PROTOTYPE
-          </div>
+          <div class="mb-2 text-[11px] tracking-[3px] text-[#737373]">WANTOO / V1.0 PROTOTYPE</div>
           <h2 class="mb-4 text-[23px] font-bold">這個原型，如何運作？</h2>
 
           <h3 class="mb-2 text-base font-bold">已確認的方向</h3>
@@ -965,9 +953,7 @@ function onSubmitEditResult() {
             <li>
               單卡探索、原位搜尋與卡內展開詳情；「我也要」統一顯示在卡片底部，長內容可展開與收合。加入後移至任務交流區。
             </li>
-            <li>
-              團體、個人兩種任務；團體使用群組，個人僅顯示完成分享動態並提供獨立提問。
-            </li>
+            <li>團體、個人兩種任務；團體使用群組，個人僅顯示完成分享動態並提供獨立提問。</li>
             <li>
               好友申請經雙方同意才成立；好友動態整合私訊、公開動態與名單；好友申請集中於名單頂部，待同意申請不會出現在私訊列表。
             </li>
@@ -980,7 +966,9 @@ function onSubmitEditResult() {
           <ul class="mb-4 list-disc space-y-2 pl-5 text-sm text-[#333333]">
             <li>滑動只切換卡片，不代表加入或拒絕。</li>
             <li>
-              加入方式分為直接加入、不提問但需審核、填寫問卷後審核。團體任務的問卷暫定文字題必填、最多 10 題，由發起人審核；個人任務直接加入，完成後自願分享；本機原型提供明確標示的模擬審核。發布者自動加入。團體任務可設定人數上限，暫定包含發布者；待審核不占名額，通過時再檢查容量。退出保留歷史紀錄；發布者退出、取消與候補尚未定案。
+              加入方式分為直接加入、不提問但需審核、填寫問卷後審核。團體任務的問卷暫定文字題必填、最多
+              10
+              題，由發起人審核；個人任務直接加入，完成後自願分享；本機原型提供明確標示的模擬審核。發布者自動加入。團體任務可設定人數上限，暫定包含發布者；待審核不占名額，通過時再檢查容量。退出保留歷史紀錄；發布者退出、取消與候補尚未定案。
             </li>
             <li>
               完成與公開由本人操作，只改變自己的紀錄。多人任務的共同結案、期限與權限尚未定案。
@@ -992,7 +980,8 @@ function onSubmitEditResult() {
 
           <h3 class="mb-2 text-base font-bold">示範資料與限制</h3>
           <p class="mb-5 text-xs leading-relaxed text-[#737373]">
-            所有人物、訊息與任務都是示例。文字與影像僅存在此瀏覽器（localStorage／IndexedDB），註冊、登入、信箱驗證及忘記密碼均為本機模擬；無伺服器、跨裝置同步或真實隱私權限；訪客切換僅展示畫面規則。本版本已升級為 Vue 3 + Tailwind CSS 並支援 Android／iOS 桌面捷徑（PWA）。
+            所有人物、訊息與任務都是示例。文字與影像僅存在此瀏覽器（localStorage／IndexedDB），註冊、登入、信箱驗證及忘記密碼均為本機模擬；無伺服器、跨裝置同步或真實隱私權限；訪客切換僅展示畫面規則。本版本已升級為
+            Vue 3 + Tailwind CSS 並支援 Android／iOS 桌面捷徑（PWA）。
           </p>
 
           <div class="flex flex-wrap gap-2.5">

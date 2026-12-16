@@ -150,7 +150,9 @@ const EXTRA_DEMOS = [
 export function createSeedState() {
   const baseTasks = [
     {
-      id: 1001,members:[{name:'吳沐',public:true}],tags:'山林,健行',
+      id: 1001,
+      members: [{ name: '吳沐', public: true }],
+      tags: '山林,健行',
       type: 'activity',
       title: '把週末留給山，走一段抹茶綠',
       desc: '不用走得很快，一起走就好。從步道入口出發，在山頂喝一杯熱茶，交換最近生活裡的小發現。適合有基礎健行經驗的你。',
@@ -213,8 +215,7 @@ export function createSeedState() {
       people: 1,
       joined: true,
       status: '已完成',
-      reflection:
-        '原來慢下來，才能感受到紙的紋理。學會了基礎線裝，也練習接受不完美的第一件作品。',
+      reflection: '原來慢下來，才能感受到紙的紋理。學會了基礎線裝，也練習接受不完美的第一件作品。',
       public: true,
     },
     {
@@ -254,12 +255,8 @@ export function createSeedState() {
       { name: '陳小山', state: 'none' },
     ],
     messages: {
-      'task-1004': [
-        { name: '陳小山', text: '期待一起看見更乾淨的海！我會帶多的手套。' },
-      ],
-      'dm-吳沐': [
-        { name: '吳沐', text: '上次合作很開心，下次再一起做點什麼吧！' },
-      ],
+      'task-1004': [{ name: '陳小山', text: '期待一起看見更乾淨的海！我會帶多的手套。' }],
+      'dm-吳沐': [{ name: '吳沐', text: '上次合作很開心，下次再一起做點什麼吧！' }],
     },
     savedTaskIds: [],
     demoMediaVersion: 1,
@@ -296,10 +293,16 @@ export function normalizeTasksState(state) {
     if (t.type === 'activity' || t.type === 'coop') {
       t.type = 'group'
     }
-    if(t.type==='group'&&t.closed&&t.status==='已結束') t.status='進行中'
-    if(t.type==='group'&&t.reflection&&!t.legacyConverted){
-      ;(t.completions??=[]).push({id:'legacy-'+t.id,text:t.reflection,media:t.resultMedia||[],time:t.date+'T12:00:00',public:!!t.public})
-      t.legacyConverted=true
+    if (t.type === 'group' && t.closed && t.status === '已結束') t.status = '進行中'
+    if (t.type === 'group' && t.reflection && !t.legacyConverted) {
+      ;(t.completions ??= []).push({
+        id: 'legacy-' + t.id,
+        text: t.reflection,
+        media: t.resultMedia || [],
+        time: t.date + 'T12:00:00',
+        public: !!t.public,
+      })
+      t.legacyConverted = true
     }
     if (t.type === 'personal') {
       t.openFrom ??= '2026-01-01T00:00'

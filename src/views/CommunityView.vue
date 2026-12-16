@@ -7,19 +7,26 @@ const store = useAppStore()
 
 const items = computed(() =>
   store.sortedActivityTasks.value.map((t) => ({
-    task:t,key: 'task-' + t.id,
+    task: t,
+    key: 'task-' + t.id,
     name: t.title,
     icon: t.icon || t.title[0] || '◈',
     media: t.media?.[0] || null,
     unread: !!t.activityUnread,
-    label: store.ended(t)?'已結束':t.application?.status==='withdrawn'?'已撤銷':t.left&&!t.application?'已退出':!t.joined
-      ? t.application?.status === 'pending'
-        ? '待審核'
-        : '未通過'
-      : t.type === 'personal'
-        ? '任務動態'
-        : '團體群組',
-  }))
+    label: store.ended(t)
+      ? '已結束'
+      : t.application?.status === 'withdrawn'
+        ? '已撤銷'
+        : t.left && !t.application
+          ? '已退出'
+          : !t.joined
+            ? t.application?.status === 'pending'
+              ? '待審核'
+              : '未通過'
+            : t.type === 'personal'
+              ? '任務動態'
+              : '團體群組',
+  })),
 )
 </script>
 

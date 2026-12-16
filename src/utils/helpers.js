@@ -13,9 +13,7 @@ export function ageOf(dob, now = new Date()) {
   return (
     now.getFullYear() -
     y -
-    (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)
-      ? 1
-      : 0)
+    (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d) ? 1 : 0)
   )
 }
 
@@ -34,7 +32,7 @@ export async function passwordHash(password, salt) {
     new TextEncoder().encode(password),
     'PBKDF2',
     false,
-    ['deriveBits']
+    ['deriveBits'],
   )
   const bytes = await crypto.subtle.deriveBits(
     {
@@ -44,13 +42,18 @@ export async function passwordHash(password, salt) {
       hash: 'SHA-256',
     },
     key,
-    256
+    256,
   )
   return Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, '0')).join('')
 }
 
 export function personalOpen(task, now = new Date()) {
-  if (!task || (!task.joined && task.closed) || task.status === '已結束' || task.status === '已完成') {
+  if (
+    !task ||
+    (!task.joined && task.closed) ||
+    task.status === '已結束' ||
+    task.status === '已完成'
+  ) {
     return false
   }
   return (

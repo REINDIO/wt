@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
   --color-surface: #fafafa;
@@ -8,7 +8,8 @@
   --color-brand: #161616;
   --color-muted: #737373;
   --color-line: #e3e3e3;
-  --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
 }
 
 @layer base {
@@ -84,9 +85,39 @@ dialog::backdrop {
   }
 }
 
-.wt,.wt-panel{border:1px solid #dedede;border-radius:12px;padding:.65rem .85rem;background:white;color:#202020;font-size:14px;max-width:100%}
-input.wt,textarea.wt{display:block;width:100%;margin:.4rem 0;font-size:16px;min-width:0}
-.wt-panel{margin:.65rem 0;line-height:1.65}
-button.wt[aria-pressed=true],.wt.primary{background:#171717;color:white}
-.wt-row{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
-.wt-row .wt{padding:.45rem .7rem}
+.wt,
+.wt-panel {
+  border: 1px solid #dedede;
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  background: white;
+  color: #202020;
+  font-size: 14px;
+  max-width: 100%;
+}
+input.wt,
+textarea.wt {
+  display: block;
+  width: 100%;
+  margin: 0.4rem 0;
+  font-size: 16px;
+  min-width: 0;
+}
+.wt-panel {
+  margin: 0.65rem 0;
+  line-height: 1.65;
+}
+button.wt[aria-pressed='true'],
+.wt.primary {
+  background: #171717;
+  color: white;
+}
+.wt-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.wt-row .wt {
+  padding: 0.45rem 0.7rem;
+}
