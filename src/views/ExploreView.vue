@@ -1,4 +1,6 @@
 <script setup>
+import DateFilter from '../components/DateFilter.vue'
+import {available} from '../utils/rules.js'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useAppStore } from '../stores/appStore.js'
 import { TASK_TYPES } from '../data/seed.js'
@@ -39,10 +41,7 @@ const savedCount = computed(() => {
   return store.state.tasks.filter(
     (t) =>
       saved.has(t.id) &&
-      (!t.joined || t.owner === '林以安') &&
-      t.status !== '已完成' &&
-      t.status !== '已結束' &&
-      !t.closed
+      available(t,store.range,store.clock.value)
   ).length
 })
 
@@ -181,6 +180,7 @@ function onPointerUp(e) {
   }
   pointerStart = null
 }
+const peers=computed(()=> (currentTask.value?.members||[]).filter(m=>m.public&&store.acceptedFriends.value.some(f=>f.name===m.name)))
 </script>
 
 <template>
@@ -237,6 +237,7 @@ function onPointerUp(e) {
       </button>
     </div>
 
+<DateFilter/>
     <!-- 類型與收藏篩選列 -->
     <div
       role="tablist"
@@ -366,6 +367,10 @@ function onPointerUp(e) {
             :media="currentTask.media?.[0] || null"
             media-class="absolute inset-0 h-full w-full object-cover"
           />
+<div class="absolute bottom-2 left-3 right-3 flex items-center text-xs gap-1">
+<button v-for="m in peers.slice(0,3)" :key="m.name" :title="m.name" class="rounded-full border-2 border-white bg-stone-200 size-8 -mr-2 overflow-hidden" @click.stop="store.openFriendProfile(m.name)"><img v-if="m.avatar" :src="m.avatar"><template v-else>{{m.name[0]}}</template></button>
+<span v-if="peers.length>3" class="bg-white rounded-full px-2">+{{peers.length-3}}</span>
+<span v-for="tag in store.tags(currentTask.tags)" :key="tag" class="ml-1 bg-white/95 rounded-md px-2 py-1 truncate">#{{tag}}</span></div>
         </div>
 
         <!-- 卡片資訊主體 -->

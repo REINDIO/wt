@@ -10,6 +10,7 @@ defineProps({
 </script>
 
 <template>
+  <p class="text-sm">{{String(task.tags||"").split(/[,，#]+/).filter(Boolean).map(x=>"#"+x.trim()).join(" ")}}</p>
   <dl
     class="my-4 grid grid-cols-[85px_1fr] sm:grid-cols-[110px_1fr] gap-x-2 gap-y-2 text-[13px]"
   >
@@ -36,6 +37,7 @@ defineProps({
     </template>
 
     <template v-else>
+      <dt>報名期間</dt><dd>{{task.closed?"停止招募":(task.registrationStart||"發布起")+" ～ "+(task.deadline||task.endAt||"無期限")}}</dd>
       <dt class="text-[#777777]">時間</dt>
       <dd class="m-0 whitespace-pre-wrap break-words">
         {{ task.startAt || task.date }}{{ task.endAt ? ' ～ ' + task.endAt : '' }}

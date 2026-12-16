@@ -43,7 +43,7 @@ const { openAccountModal } = useAppStore()
 
       <dt class="text-[#777777]">自介</dt>
       <dd class="m-0 whitespace-pre-wrap break-words">{{ snapshot.bio || '未填寫' }}</dd>
-    </dl>
+    <dt>特質</dt><dd>{{snapshot.traits?.join('、')||'未填寫'}}</dd></dl>
     <small class="block text-[11px] text-[#737373]">版本：{{ snapshot.sentAt }}</small>
   </div>
 </template>
