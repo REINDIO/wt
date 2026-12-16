@@ -1,4 +1,5 @@
 <script setup>
+import Poll from './Poll.vue'
 import { ref, computed, watch, nextTick } from 'vue'
 import { useAppStore } from '../stores/appStore.js'
 import { personalOpen, formatShortTime } from '../utils/helpers.js'
@@ -42,12 +43,12 @@ const activeTask = computed(() => {
 
 const personalFeed = computed(() => {
   if (!activeTask.value || activeTask.value.type !== 'personal') return []
-  return (activeTask.value.feed || []).filter((f) => f.shared !== false)
+return (activeTask.value.frozen||activeTask.value.feed||[]).filter(f=>f.shared!==false)
 })
 
 const chatMessages = computed(() => {
   if (!activeItem.value) return []
-  return store.state.messages[activeItem.value.key] || []
+return activeTask.value?.frozen||store.state.messages[activeItem.value.key]||[]
 })
 
 function scrollToBottom() {
@@ -110,6 +111,20 @@ function onPersonalComplete() {
   }
   store.openModal('completePersonal', { taskId: activeTask.value.id })
 }
+const managing=ref(false),checked=ref([])
+function pick(item){
+ if(!managing.value)return emit('select',item.key)
+ if(!store.canDelete(item.task))return
+ checked.value=checked.value.includes(item.key)?checked.value.filter(x=>x!==item.key):[...checked.value,item.key]
+}
+function remove(){
+ if(!confirm('僅從自己的列表刪除。任務、參與紀錄與心得皆會保留。'))return
+ for(const i of props.items)if(checked.value.includes(i.key)&&store.canDelete(i.task)){
+ i.task.removed=true;i.task.activityUnread=false
+ if(i.key===props.selectedKey)emit('back')
+ }
+ checked.value=[];managing.value=false;store.saveState()
+}
 </script>
 
 <template>
@@ -122,6 +137,7 @@ function onPersonalComplete() {
       class="w-full shrink-0 overflow-y-auto sm:w-[245px] sm:border-r sm:border-[#e3e3e3] sm:p-1.5 lg:w-[320px]"
       :class="activeItem ? 'hidden sm:block' : 'block'"
     >
+<div class="wt-row justify-end text-xs p-2" v-if="kind==='group'"><button v-if="checked.length" @click="remove">刪除 ({{checked.length}})</button><button @click="managing=!managing;checked=[]">{{managing?'取消':'編輯'}}</button></div>
       <template v-if="items.length">
         <button
           v-for="item in items"
@@ -134,8 +150,9 @@ function onPersonalComplete() {
               ? 'bg-[#e8e8e8]'
               : 'bg-transparent hover:bg-[#f0f0f0]'
           "
-          @click="emit('select', item.key)"
+@click="pick(item)" :disabled="managing&&!store.canDelete(item.task)" :style="{opacity:managing&&!store.canDelete(item.task)?.35:1}"
         >
+<span v-if="managing">{{checked.includes(item.key)?'☑':'☐'}}</span>
           <!-- 固定圓形頭像／縮圖 -->
           <span
             v-if="item.key.startsWith('dm-')"
@@ -188,6 +205,7 @@ function onPersonalComplete() {
             aria-label="未讀動態"
             class="h-2 w-2 shrink-0 rounded-full bg-[#111111]"
           />
+<span v-if="store.ended(item.task)" title="已結束" aria-label="已結束">🏁</span>
         </button>
       </template>
       <div
@@ -269,8 +287,9 @@ function onPersonalComplete() {
         ref="messagesRef"
         class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-1.5 py-3 sm:px-4 sm:py-4"
       >
-        <!-- 未加入（待審核／未通過） -->
-        <template v-if="activeTask && !activeTask.joined">
+<Poll v-if="activeTask?.joined" :task="activeTask"/>
+<template v-if="activeTask && !activeTask.joined && activeTask.application">
+<small v-for="(h,i) in activeTask.history" :key="i">{{h.status==='withdrawn'?'已撤銷申請':'申請未通過'}}</small>
           <div
             class="max-w-[88%] self-start rounded-tr-[13px] rounded-br-[13px] rounded-bl-[13px] bg-[#f2f2f2] px-3 py-2 text-[13px] whitespace-pre-wrap break-words"
           >
@@ -278,7 +297,7 @@ function onPersonalComplete() {
             {{
               activeTask.application?.status === 'pending'
                 ? '申請已送出，等待發布者審核。通過後即可進入群組交流。'
-                : '申請未通過，可從任務面板重新申請。'
+ : activeTask.application?.status==='withdrawn'?'申請已撤銷':store.ended(activeTask)?'任務已結束':'申請未通過。'
             }}
           </div>
         </template>
@@ -323,11 +342,13 @@ function onPersonalComplete() {
                   : 'self-start rounded-tr-[13px] rounded-br-[13px] rounded-bl-[13px] bg-[#f2f2f2]'
               "
             >
-              <small class="block text-[10px] text-[#737373]">
+<div v-if="msg.welcome">歡迎 <button class="underline" @click="store.openFriendProfile(msg.name)">{{store.displayName(msg.name)}}</button> 加入任務</div>
+<template v-else><small class="block text-[10px] text-[#737373]">
                 {{ store.displayName(msg.name) }}
               </small>
               <span v-if="msg.text">{{ msg.text }}</span>
               <MediaGallery :items="msg.media || []" in-bubble />
+</template>
             </div>
           </template>
           <p v-else class="text-sm text-[#737373]">尚無訊息</p>
@@ -335,18 +356,10 @@ function onPersonalComplete() {
       </div>
 
       <!-- 底部動作區 -->
-      <div
-        v-if="activeTask && !activeTask.joined"
-        class="shrink-0 border-t border-[#e3e3e3] p-3"
-      >
-        <button
-          type="button"
-          class="min-h-[44px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2.5 text-sm text-[#141414] hover:bg-[#ededed]"
-          @click="store.joinTask(activeTask.id)"
-        >
-          查看申請狀態
-        </button>
-      </div>
+<template v-if="activeTask&&!activeTask.joined">
+<button v-if="activeTask.application?.status==='pending'" class="wt" @click="store.openModal('pendingReview',{taskId:activeTask.id})">查看申請狀態</button>
+</template>
+<button class="wt primary" v-else-if="store.ended(activeTask)" @click="store.openModal('editResult',{taskId:activeTask.id})">分享心得</button>
 
       <template v-else-if="activeTask?.type === 'personal'">
         <div class="shrink-0 border-t border-[#e3e3e3] px-3 py-1.5 text-xs text-[#737373]">

@@ -1,4 +1,5 @@
 <script setup>
+import ApplicationEdit from './ApplicationEdit.vue'
 import { ref, computed, watch, nextTick } from 'vue'
 import { useAppStore } from '../stores/appStore.js'
 import SnapshotCard from './SnapshotCard.vue'
@@ -99,9 +100,7 @@ watch(
       editRunPublic.value = !!r?.public
       editRunBusy.value = false
     } else if (type === 'editResult' && activeTask.value) {
-      editResultText.value = activeTask.value.reflection || ''
-      editResultMedia.value = [...(activeTask.value.resultMedia || [])]
-      editResultPublic.value = !!activeTask.value.public
+editResultText.value='';editResultMedia.value=[];editResultPublic.value=false
       editResultBusy.value = false
     }
 
@@ -412,15 +411,9 @@ function onSubmitEditResult() {
               本次報名資料
             </summary>
             <SnapshotCard :snapshot="activeTask.applicationSnapshot" />
-            <button
-              type="button"
-              class="mt-2 min-h-[40px] rounded-xl border border-[#e3e3e3] bg-white px-3.5 py-1.5 text-xs hover:bg-[#ededed]"
-              @click="onPendingUpdateSnapshot"
-            >
-              主動更新資料
-            </button>
-          </details>
 
+          </details>
+<ApplicationEdit :task="activeTask"/>
           <div
             v-for="(ans, i) in activeTask.application?.answers || []"
             :key="i"
