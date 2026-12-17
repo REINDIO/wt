@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useAppStore } from '../stores/appStore.ts'
 import { TASK_TYPES } from '../data/defaults.ts'
+import { safeMediaUrl } from '../utils/security.ts'
 import MediaTag from '../components/MediaTag.vue'
 import type { Friend } from '../types/wantoo.ts'
 
@@ -68,8 +69,8 @@ function goBack(): void {
           @click="store.openAccountModal(name)"
         >
           <img
-            v-if="info.avatar"
-            :src="info.avatar"
+            v-if="safeMediaUrl(info.avatar)"
+            :src="safeMediaUrl(info.avatar)"
             :alt="name + '的頭貼'"
             class="h-full w-full object-cover"
           />

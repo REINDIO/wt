@@ -4,6 +4,7 @@ import TaskFacts from '../components/TaskFacts.vue'
 import { useAppStore } from '../stores/appStore.ts'
 import { TASK_TYPES } from '../data/defaults.ts'
 import { ageOf, isRecordEntry } from '../utils/helpers.ts'
+import { safeMediaUrl } from '../utils/security.ts'
 import MediaTag from '../components/MediaTag.vue'
 import MediaGallery from '../components/MediaGallery.vue'
 import type {
@@ -280,8 +281,8 @@ function onEditSelectedTask(): void {
             @click="store.openAccountModal(store.selfId.value)"
           >
             <img
-              v-if="info.avatar"
-              :src="info.avatar"
+              v-if="safeMediaUrl(info.avatar)"
+              :src="safeMediaUrl(info.avatar)"
               alt="頭貼"
               class="h-full w-full object-cover"
             />

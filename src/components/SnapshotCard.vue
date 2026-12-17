@@ -1,25 +1,28 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useAppStore } from '../stores/appStore.ts'
+import { safeMediaUrl } from '../utils/security.ts'
 import type { ApplicationSnapshot } from '../types/wantoo.ts'
 
-defineProps<{
+const props = defineProps<{
   snapshot: ApplicationSnapshot
 }>()
 
 const { openAccountModal, selfId } = useAppStore()
+const avatarSrc = computed(() => safeMediaUrl(props.snapshot.avatar))
 </script>
 
 <template>
   <div class="my-3 rounded-xl bg-[#fafafa] p-3.5 border border-[#e3e3e3]">
     <button
-      v-if="snapshot.avatar"
+      v-if="avatarSrc"
       type="button"
       class="mb-2 block h-11 w-11 overflow-hidden rounded-full border-0 p-0"
       aria-label="查看報名頭貼帳號"
       @click="openAccountModal(selfId)"
     >
       <img
-        :src="snapshot.avatar"
+        :src="avatarSrc"
         alt="報名頭貼"
         class="h-full w-full object-cover"
       />

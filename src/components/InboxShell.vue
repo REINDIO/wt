@@ -82,13 +82,13 @@ watch(
   },
 )
 
-function onSubmitMessage(): void {
+async function onSubmitMessage(): Promise<void> {
   if (!activeItem.value) return
   if (mediaBusy.value) {
     store.showToast('影像處理中，請稍候。')
     return
   }
-  const ok = store.sendMessage(activeItem.value.key, messageInput.value, chatMedia.value)
+  const ok = await store.sendMessage(activeItem.value.key, messageInput.value, chatMedia.value)
   if (ok) {
     messageInput.value = ''
     chatMedia.value = []
@@ -133,18 +133,16 @@ function pick(item: InboxItem): void {
     : [...checked.value, item.key]
 }
 
-function remove(): void {
+async function remove(): Promise<void> {
   if (!confirm('僅從自己的列表刪除。任務、參與紀錄與心得皆會保留。')) return
-  for (const i of props.items) {
-    if (i.task && checked.value.includes(i.key) && store.canDelete(i.task)) {
-      i.task.removed = true
-      i.task.activityUnread = false
-      if (i.key === props.selectedKey) emit('back')
-    }
-  }
+  const keys = props.items
+    .filter((i) => i.task && checked.value.includes(i.key) && store.canDelete(i.task))
+    .map((i) => i.key)
+  const ok = await store.removeInboxItems(keys)
+  if (!ok) return
+  if (props.selectedKey && keys.includes(props.selectedKey)) emit('back')
   checked.value = []
   managing.value = false
-  store.saveState()
 }
 </script>
 

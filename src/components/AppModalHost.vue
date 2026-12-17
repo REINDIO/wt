@@ -15,7 +15,6 @@ const dialogRef = ref<HTMLDialogElement | null>(null)
 
 // 各彈窗表單暫存欄位
 const resetEmail = ref('')
-const resetPwd = ref('')
 const agreeSnapshot = ref(false)
 const reviewNote = ref('')
 const questionnaireAnswers = ref<string[]>([])
@@ -71,7 +70,6 @@ watch(
     // 重設各表單初始狀態
     if (type === 'resetPassword') {
       resetEmail.value = ''
-      resetPwd.value = ''
     } else if (type === 'confirmSnapshot') {
       agreeSnapshot.value = false
     } else if (type === 'reviewApplication') {
@@ -286,32 +284,30 @@ function onSubmitEditResult(): void {
       </button>
 
       <div class="clear-both">
-        <!-- 1. 信箱驗證 -->
+        <!-- 1. 信箱驗證提示 -->
         <div v-if="modalType === 'verify'">
-          <h2 class="mb-3 text-[23px] font-bold">帳號確認</h2>
+          <h2 class="mb-3 text-[23px] font-bold">請至信箱完成驗證</h2>
           <p class="mb-5 text-sm text-[#444444]">
-            確認完成後即可登入使用。
+            我們已寄送驗證信至你的電子信箱，點擊信中連結驗證完成後即可登入。
           </p>
           <button
             type="button"
             class="min-h-[46px] w-full rounded-xl border border-[#161616] bg-[#161616] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#333333]"
-            @click="store.completeVerification(modalProps.userId)"
+            @click="store.closeModal()"
           >
-            完成確認
+            我知道了
           </button>
         </div>
 
-        <!-- 2. 重設密碼 -->
+        <!-- 2. 寄送重設密碼信 -->
         <div v-else-if="modalType === 'resetPassword'">
-          <h2 class="mb-1 text-[23px] font-bold">重設密碼</h2>
+          <h2 class="mb-1 text-[23px] font-bold">忘記密碼</h2>
           <p class="mb-4 text-sm text-[#737373]">
-            請輸入註冊信箱與新密碼（至少 8 碼）。
+            請輸入註冊電子信箱，系統將由伺服器寄送一次性重設密碼連結。
           </p>
           <form
             class="space-y-3"
-            @submit.prevent="
-              store.resetUserPassword({ email: resetEmail, password: resetPwd })
-            "
+            @submit.prevent="store.requestPasswordReset(resetEmail)"
           >
             <div>
               <label class="mb-1 block text-[13px] font-medium">電子信箱</label>
@@ -319,16 +315,7 @@ function onSubmitEditResult(): void {
                 v-model="resetEmail"
                 type="email"
                 required
-                class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label class="mb-1 block text-[13px] font-medium">新密碼</label>
-              <input
-                v-model="resetPwd"
-                type="password"
-                minlength="8"
-                required
+                autocomplete="email"
                 class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-sm"
               />
             </div>
@@ -336,7 +323,7 @@ function onSubmitEditResult(): void {
               type="submit"
               class="mt-2 min-h-[46px] w-full rounded-xl border border-[#161616] bg-[#161616] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#333333]"
             >
-              更新密碼
+              寄送重設連結
             </button>
           </form>
         </div>

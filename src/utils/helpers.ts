@@ -1,4 +1,4 @@
-// 共用輔助函式：日期驗證、密碼雜湊與任務狀態判斷
+// 共用純前端輔助函式：日期驗證與顯示格式化（不包含密碼雜湊或任何敏感驗證）
 import type { ProfileJourneyEntry, ProfileTaskEntry, Task } from '../types/wantoo.ts'
 
 export function today(): string {
@@ -25,27 +25,6 @@ export function validBirth(value: string): boolean {
   const [y, m, d] = value.split('-').map(Number)
   const date = new Date(y, m - 1, d)
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
-}
-
-export async function passwordHash(password: string, salt: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits'],
-  )
-  const bytes = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: new TextEncoder().encode(salt),
-      iterations: 100000,
-      hash: 'SHA-256',
-    },
-    key,
-    256,
-  )
-  return Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, '0')).join('')
 }
 
 export function personalOpen(task?: Task | null, now = new Date()): boolean {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAppStore } from '../stores/appStore.ts'
+import { safeMediaUrl } from '../utils/security.ts'
 import type { AppPage } from '../types/wantoo.ts'
 
 const store = useAppStore()
@@ -19,7 +20,7 @@ const navItems: NavItem[] = [
 ]
 
 const selfName = computed(() => store.selfName.value)
-const selfAvatar = computed(() => store.state.profile?.avatar || '')
+const selfAvatar = computed(() => safeMediaUrl(store.state.profile?.avatar))
 
 function isActive(key: AppPage): boolean {
   if (store.page.value === 'taskdetail') return key === 'community'

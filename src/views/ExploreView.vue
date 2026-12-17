@@ -4,6 +4,7 @@ import { available } from '../utils/rules.ts'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useAppStore } from '../stores/appStore.ts'
 import { TASK_TYPES } from '../data/defaults.ts'
+import { safeMediaUrl } from '../utils/security.ts'
 import { feeTag, reviewTag } from '../utils/helpers.ts'
 import MediaTag from '../components/MediaTag.vue'
 import MediaGallery from '../components/MediaGallery.vue'
@@ -374,7 +375,7 @@ const peers = computed(() =>
             media-class="absolute inset-0 h-full w-full object-cover"
           />
 <div class="absolute bottom-2 left-3 right-3 flex items-center text-xs gap-1">
-<button v-for="m in peers.slice(0,3)" :key="m.name" :title="m.name" class="rounded-full border-2 border-white bg-stone-200 size-8 -mr-2 overflow-hidden" @click.stop="store.openFriendProfile(m.name)"><img v-if="m.avatar" :src="m.avatar"><template v-else>{{m.name[0]}}</template></button>
+<button v-for="m in peers.slice(0,3)" :key="m.name" :title="m.name" class="rounded-full border-2 border-white bg-stone-200 size-8 -mr-2 overflow-hidden" @click.stop="store.openFriendProfile(m.name)"><img v-if="safeMediaUrl(m.avatar)" :src="safeMediaUrl(m.avatar)"><template v-else>{{m.name[0]}}</template></button>
 <span v-if="peers.length>3" class="bg-white rounded-full px-2">+{{peers.length-3}}</span>
 <span v-for="tag in store.tags(currentTask.tags)" :key="tag" class="ml-1 bg-white/95 rounded-md px-2 py-1 truncate">#{{tag}}</span></div>
         </div>

@@ -201,8 +201,6 @@ export interface AuthUser {
   email: string
   handle: string
   verified: boolean
-  salt?: string
-  hash?: string
 }
 
 export interface DateRange {
@@ -215,6 +213,7 @@ export interface AppState {
   friends: Friend[]
   messages: Record<string, ChatMessage[]>
   savedTaskIds: number[]
+  accounts?: Record<string, string>
   profile?: UserProfile
   activitySequence?: number
 }

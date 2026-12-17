@@ -18,20 +18,14 @@ const changed = computed(() => {
         JSON.stringify(task.applicationSnapshot?.[k] ?? (k === 'traits' ? [] : undefined)),
   )
 })
-function save(): void {
+async function save(): Promise<void> {
   if (!a) return
-  a.note = note.value.trim()
-  a.answers = (a.answers || []).filter((x) => x.question !== '申請留言')
-  if (a.note) a.answers.push({ question: '申請留言', answer: a.note })
-  if (sync.value && changed.value) s.commitApplicationSnapshot(task.id)
-  s.saveState()
-  editing.value = false
+  const ok = await s.updatePendingApplication(task.id, note.value, sync.value && changed.value)
+  if (ok) editing.value = false
 }
-function cancel(): void {
+async function cancel(): Promise<void> {
   if (!a || !confirm('撤銷此次申請？')) return
-  a.status = 'withdrawn'
-  s.saveState()
-  s.closeModal()
+  await s.withdrawApplication(task.id)
 }
 </script>
 <template>
