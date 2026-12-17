@@ -1,17 +1,26 @@
-<script setup>
-import {ref} from 'vue'
-import {useAppStore} from '../stores/appStore.js'
-const s=useAppStore(),r=s.range,mode=ref(r.from?(r.to?'自訂區間':'自訂日期'):'不限日期')
-function choose(){
- const d=new Date()
- function day(offset){
-   const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+offset)
-   return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')
- }
- const sat=6-(d.getDay()||7)
- r.from=({'今天':day(0),'明天':day(1),'本週末':day(sat)})[mode.value]||''
- r.to=mode.value==='本週末'?day(sat+1):''
- s.cardIndex.value=0
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useAppStore } from '../stores/appStore.ts'
+
+const s = useAppStore()
+const r = s.range
+const mode = ref<string>(r.from ? (r.to ? '自訂區間' : '自訂日期') : '不限日期')
+
+function choose(): void {
+  const d = new Date()
+  function day(offset: number): string {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset)
+    return [
+      x.getFullYear(),
+      String(x.getMonth() + 1).padStart(2, '0'),
+      String(x.getDate()).padStart(2, '0'),
+    ].join('-')
+  }
+  const sat = 6 - (d.getDay() || 7)
+  const presets: Record<string, string> = { 今天: day(0), 明天: day(1), 本週末: day(sat) }
+  r.from = presets[mode.value] || ''
+  r.to = mode.value === '本週末' ? day(sat + 1) : ''
+  s.cardIndex.value = 0
 }
 </script>
 <template>

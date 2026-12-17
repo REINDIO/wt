@@ -1,12 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
+import { useAppStore } from '../stores/appStore.ts'
 import MediaEditor from '../components/MediaEditor.vue'
+import type { PublishTaskPayload } from '../types/wantoo.ts'
 
 const store = useAppStore()
 const mediaBusy = ref(false)
 
-const form = reactive({
+const form = reactive<PublishTaskPayload>({
   type: 'group',
   title: '',
   desc: '',
@@ -15,7 +16,7 @@ const form = reactive({
   region: '',
   place: '',
   // 團體設定
-  registrationStart:'',
+  registrationStart: '',
   startAt: '',
   endAt: '',
   deadline: '',
@@ -42,15 +43,15 @@ const form = reactive({
 })
 
 watch(
-  () => [form.type, form.reviewMode],
+  () => [form.type, form.reviewMode] as const,
   ([type, reviewMode]) => {
     if (type === 'group' && reviewMode === 'yes' && !form.questions.length) {
       form.questions.push('')
     }
-  }
+  },
 )
 
-function addQuestion() {
+function addQuestion(): void {
   if (form.questions.length >= 10) {
     store.showToast('最多 10 題。')
     return
@@ -58,11 +59,11 @@ function addQuestion() {
   form.questions.push('')
 }
 
-function removeQuestion(idx) {
+function removeQuestion(idx: number): void {
   form.questions.splice(idx, 1)
 }
 
-function onSubmit() {
+function onSubmit(): void {
   if (mediaBusy.value) {
     store.showToast('影像處理中。')
     return

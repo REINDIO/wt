@@ -1,25 +1,22 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
-import { resolveMediaSrc } from '../utils/media.js'
+import { resolveMediaSrc } from '../utils/media.ts'
+import type { MediaItem } from '../types/wantoo.ts'
 
-const props = defineProps({
-  media: {
-    type: Object,
-    default: null,
+const props = withDefaults(
+  defineProps<{
+    media?: MediaItem | null
+    thumbnail?: boolean
+    emptyRecord?: boolean
+    mediaClass?: string
+  }>(),
+  {
+    media: null,
+    thumbnail: false,
+    emptyRecord: false,
+    mediaClass: 'h-full w-full object-cover',
   },
-  thumbnail: {
-    type: Boolean,
-    default: false,
-  },
-  emptyRecord: {
-    type: Boolean,
-    default: false,
-  },
-  mediaClass: {
-    type: String,
-    default: 'h-full w-full object-cover',
-  },
-})
+)
 
 const src = computed(() => resolveMediaSrc(props.media))
 </script>

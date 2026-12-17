@@ -1,20 +1,21 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
-import { TASK_TYPES } from '../data/seed.js'
+import { useAppStore } from '../stores/appStore.ts'
+import { TASK_TYPES } from '../data/defaults.ts'
 import MediaTag from '../components/MediaTag.vue'
+import type { Friend } from '../types/wantoo.ts'
 
 const store = useAppStore()
 
 const name = computed(() => store.viewingFriendName.value || '')
 const accounts = computed(() => store.accountsMap())
 
-const person = computed(
+const person = computed<Friend>(
   () =>
     store.state.friends.find((f) => f.name === name.value) || {
       name: name.value,
       state: 'none',
-    }
+    },
 )
 
 const info = computed(() => person.value.publicProfile || {})
@@ -22,18 +23,16 @@ const info = computed(() => person.value.publicProfile || {})
 const records = computed(() =>
   store.state.tasks.flatMap((t) =>
     (t.feed || [])
-      .filter(
-        (r) => r.name === name.value && r.public === true && r.kind !== 'announcement'
-      )
-      .map((r) => ({ ...r, title: t.title, taskId: t.id }))
-  )
+      .filter((r) => r.name === name.value && r.public === true && r.kind !== 'announcement')
+      .map((r) => ({ ...r, title: t.title, taskId: t.id })),
+  ),
 )
 
 const publicTasks = computed(() =>
-  (person.value.publicParticipations || []).filter((t) => t.public === true)
+  (person.value.publicParticipations || []).filter((t) => t.public === true),
 )
 
-function goBack() {
+function goBack(): void {
   if (store.friendProfileReturnPage.value === 'friends') {
     store.activeFriend.value = null
     store.friendsTab.value = 'list'

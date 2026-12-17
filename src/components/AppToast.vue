@@ -1,5 +1,5 @@
-<script setup>
-import { useAppStore } from '../stores/appStore.js'
+<script setup lang="ts">
+import { useAppStore } from '../stores/appStore.ts'
 
 const store = useAppStore()
 </script>

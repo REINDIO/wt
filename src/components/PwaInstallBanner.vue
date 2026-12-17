@@ -1,13 +1,13 @@
-<script setup>
-import { usePwa } from '../composables/usePwa.js'
-import { useAppStore } from '../stores/appStore.js'
+<script setup lang="ts">
+import { usePwa } from '../composables/usePwa.ts'
+import { useAppStore } from '../stores/appStore.ts'
 
 const pwa = usePwa()
 const store = useAppStore()
 const iconSrc = `${import.meta.env.BASE_URL}icons/icon-192x192.png`
 
-function onInstall() {
-  pwa.triggerInstall(() => store.openModal('pwaInstall'))
+function onInstall(): void {
+  void pwa.triggerInstall(() => store.openModal('pwaInstall'))
 }
 </script>
 

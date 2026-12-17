@@ -1,9 +1,11 @@
-<script setup>
-import {computed} from 'vue'
-import {useAppStore} from '../stores/appStore.js'
-const props=defineProps({task:Object})
-const s=useAppStore()
-const p=computed(()=>props.task.poll)
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useAppStore } from '../stores/appStore.ts'
+import type { Task } from '../types/wantoo.ts'
+
+const props = defineProps<{ task: Task }>()
+const s = useAppStore()
+const p = computed(() => props.task.poll)
 </script>
 <template>
 <section v-if="p" class="wt-panel">

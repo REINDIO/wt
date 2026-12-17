@@ -1,43 +1,40 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useAppStore } from '../../stores/appStore.js'
+import { useAppStore } from '../../stores/appStore.ts'
 
-const props = defineProps({
-  taskId: {
-    type: Number,
-    required: true,
-  },
-})
+const props = defineProps<{
+  taskId: number
+}>()
 
 const store = useAppStore()
 const task = computed(() => store.state.tasks.find((t) => t.id === props.taskId))
 
 const questionText = ref('')
-const replyingIndex = ref(null)
+const replyingIndex = ref<number | null>(null)
 const replyText = ref('')
 const addingFaq = ref(false)
 const faqQ = ref('')
 const faqA = ref('')
 
-function submitQuestion() {
+function submitQuestion(): void {
   if (!task.value) return
   store.askPersonalQuestion(task.value.id, questionText.value)
   questionText.value = ''
 }
 
-function openReply(idx) {
+function openReply(idx: number): void {
   replyingIndex.value = idx
   replyText.value = ''
 }
 
-function submitReply() {
+function submitReply(): void {
   if (!task.value || replyingIndex.value === null) return
   store.replyPersonalQuestion(task.value.id, replyingIndex.value, replyText.value)
   replyingIndex.value = null
   replyText.value = ''
 }
 
-function submitFaq() {
+function submitFaq(): void {
   if (!task.value) return
   store.addPersonalFaq(task.value.id, faqQ.value, faqA.value)
   addingFaq.value = false
@@ -153,19 +150,19 @@ function submitFaq() {
           <p class="mb-1 text-sm whitespace-pre-wrap">{{ q.text }}</p>
           <p class="mb-1 text-xs text-[#737373]">{{ q.reply || '等待回覆' }}</p>
           <button
-            v-if="!q.reply"
+            v-if="!q.reply && store.isSelf(task.owner)"
             type="button"
             class="min-h-[36px] rounded-lg border-0 bg-transparent px-0 text-xs text-[#141414] underline hover:opacity-70"
             @click="openReply(idx)"
           >
-            {{ task.owner === '林以安' ? '回覆' : '原型：模擬發布者回覆' }}
+            回覆
           </button>
         </div>
       </div>
       <small v-else class="text-xs text-[#737373]">尚無提問</small>
 
       <button
-        v-if="task.owner === '林以安'"
+        v-if="store.isSelf(task.owner)"
         type="button"
         class="mt-4 block min-h-[44px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm hover:bg-[#ededed]"
         @click="addingFaq = true"

@@ -1,14 +1,12 @@
-<script setup>
-import { useAppStore } from '../stores/appStore.js'
+<script setup lang="ts">
+import { useAppStore } from '../stores/appStore.ts'
+import type { ApplicationSnapshot } from '../types/wantoo.ts'
 
-defineProps({
-  snapshot: {
-    type: Object,
-    required: true,
-  },
-})
+defineProps<{
+  snapshot: ApplicationSnapshot
+}>()
 
-const { openAccountModal } = useAppStore()
+const { openAccountModal, selfId } = useAppStore()
 </script>
 
 <template>
@@ -18,7 +16,7 @@ const { openAccountModal } = useAppStore()
       type="button"
       class="mb-2 block h-11 w-11 overflow-hidden rounded-full border-0 p-0"
       aria-label="查看報名頭貼帳號"
-      @click="openAccountModal('林以安')"
+      @click="openAccountModal(selfId)"
     >
       <img
         :src="snapshot.avatar"

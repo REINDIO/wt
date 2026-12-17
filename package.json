@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --test",
     "build": "vite build",
     "preview": "vite preview"
   },
@@ -13,9 +15,12 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^5.2.1",
     "tailwindcss": "^4.1.0",
+    "typescript": "^6.0.3",
     "vite": "^6.2.0",
-    "vite-plugin-pwa": "^1.0.0"
+    "vite-plugin-pwa": "^1.0.0",
+    "vue-tsc": "^3.4.2"
   }
 }

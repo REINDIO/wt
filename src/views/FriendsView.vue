@@ -1,12 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { computed, watch } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
+import { useAppStore } from '../stores/appStore.ts'
 import InboxShell from '../components/InboxShell.vue'
 import MediaGallery from '../components/MediaGallery.vue'
+import type { FriendsTab, InboxItem } from '../types/wantoo.ts'
 
 const store = useAppStore()
 
-const tabs = [
+const tabs: { key: FriendsTab; label: string }[] = [
   { key: 'messages', label: '訊息' },
   { key: 'activity', label: '動態' },
   { key: 'list', label: '好友名單' },
@@ -18,17 +19,14 @@ const requests = computed(() => store.friendRequests.value)
 watch(
   accepted,
   (list) => {
-    if (
-      store.activeFriend.value &&
-      !list.some((f) => f.name === store.activeFriend.value)
-    ) {
+    if (store.activeFriend.value && !list.some((f) => f.name === store.activeFriend.value)) {
       store.activeFriend.value = null
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
-const dmItems = computed(() =>
+const dmItems = computed<InboxItem[]>(() =>
   accepted.value.map((f) => ({
     key: 'dm-' + f.name,
     name: f.name,
@@ -36,7 +34,7 @@ const dmItems = computed(() =>
     media: null,
     unread: false,
     label: '好友',
-  }))
+  })),
 )
 
 const activityPosts = computed(() => {
@@ -45,12 +43,12 @@ const activityPosts = computed(() => {
     .flatMap((t) =>
       (t.feed || [])
         .filter((f) => names.has(f.name) && f.public === true)
-        .map((f) => ({ ...f, title: t.title }))
+        .map((f) => ({ ...f, title: t.title })),
     )
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time))
 })
 
-function switchTab(tabKey) {
+function switchTab(tabKey: FriendsTab): void {
   store.activeFriend.value = null
   store.editingFriends.value = false
   store.friendsTab.value = tabKey
@@ -75,7 +73,7 @@ function switchTab(tabKey) {
         type="button"
         :aria-label="store.editingFriends.value ? '完成編輯' : '編輯好友名單'"
         :title="store.editingFriends.value ? '完成編輯' : '編輯好友名單'"
-        :aria-pressed="String(store.editingFriends.value)"
+        :aria-pressed="store.editingFriends.value"
         class="absolute top-0 right-0 grid h-9 min-w-[44px] place-items-center rounded-xl border-0 bg-transparent px-2 text-xs text-[#141414] hover:bg-[#ededed]"
         @click="store.editingFriends.value = !store.editingFriends.value"
       >
@@ -257,13 +255,6 @@ function switchTab(tabKey) {
             @click="store.handleFriendAction(req.name, 'cancel')"
           >
             取消
-          </button>
-          <button
-            type="button"
-            class="min-h-[38px] rounded-xl border-0 bg-transparent px-2 py-1.5 text-xs text-[#737373] hover:bg-[#ededed] hover:text-[#141414]"
-            @click="store.handleFriendAction(req.name, 'simulate')"
-          >
-            原型：模擬對方同意
           </button>
         </div>
       </div>

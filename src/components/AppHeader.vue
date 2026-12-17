@@ -1,12 +1,12 @@
-<script setup>
-import { useAppStore } from '../stores/appStore.js'
-import { usePwa } from '../composables/usePwa.js'
+<script setup lang="ts">
+import { useAppStore } from '../stores/appStore.ts'
+import { usePwa } from '../composables/usePwa.ts'
 
 const store = useAppStore()
 const pwa = usePwa()
 
-function onInstallClick() {
-  pwa.triggerInstall(() => store.openModal('pwaInstall'))
+function onInstallClick(): void {
+  void pwa.triggerInstall(() => store.openModal('pwaInstall'))
 }
 </script>
 
@@ -43,7 +43,7 @@ function onInstallClick() {
         class="min-h-[38px] rounded-xl border-0 bg-transparent px-2.5 py-1.5 text-[13px] text-[#141414] hover:bg-[#ededed]"
         @click="store.openModal('rules')"
       >
-        原型說明 ↗
+        使用說明 ↗
       </button>
     </div>
   </header>

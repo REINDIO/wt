@@ -1,26 +1,24 @@
-<script setup>
-import {computed,ref} from 'vue'
-const proposed=ref('')
-import { useAppStore } from '../stores/appStore.js'
-import { TASK_TYPES } from '../data/seed.js'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useAppStore } from '../stores/appStore.ts'
+import { TASK_TYPES } from '../data/defaults.ts'
 import MediaTag from '../components/MediaTag.vue'
 import MediaGallery from '../components/MediaGallery.vue'
 import TaskFacts from '../components/TaskFacts.vue'
 import SnapshotCard from '../components/SnapshotCard.vue'
 
+const proposed = ref('')
 const store = useAppStore()
 
 const task = computed(() =>
-  store.state.tasks.find(
-    (t) => 'task-' + t.id === store.activeRoom.value && t.joined
-  )
+  store.state.tasks.find((t) => 'task-' + t.id === store.activeRoom.value && t.joined),
 )
 
-function goBack() {
+function goBack(): void {
   store.page.value = 'community'
 }
 
-function updateSnapshot() {
+function updateSnapshot(): void {
   if (!task.value) return
   store.openModal('confirmSnapshot', {
     taskId: task.value.id,
@@ -142,7 +140,7 @@ function updateSnapshot() {
       <div class="mt-7 border-t border-[#e3e3e3] pt-5 space-y-2.5">
 <button class="wt" @click="store.openModal('editResult',{taskId:task.id})">分享心得</button>
 <template v-if="!store.ended(task)">
-<template v-if="task.owner==='林以安'">
+<template v-if="store.isSelf(task.owner)">
           <p class="text-xs font-medium text-[#737373]">
             發布者管理（目前狀態：{{ task.status }}）
           </p>

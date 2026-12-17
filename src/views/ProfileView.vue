@@ -1,15 +1,25 @@
-<script setup>
-import {computed,watch,ref} from 'vue'
+<script setup lang="ts">
+import { computed, watch, ref } from 'vue'
 import TaskFacts from '../components/TaskFacts.vue'
-import { useAppStore } from '../stores/appStore.js'
-import { TASK_TYPES } from '../data/seed.js'
-import { ageOf, isRecordEntry } from '../utils/helpers.js'
+import { useAppStore } from '../stores/appStore.ts'
+import { TASK_TYPES } from '../data/defaults.ts'
+import { ageOf, isRecordEntry } from '../utils/helpers.ts'
 import MediaTag from '../components/MediaTag.vue'
 import MediaGallery from '../components/MediaGallery.vue'
+import type {
+  MediaItem,
+  ProfileJourneyEntry,
+  ProfileTab,
+  ProfileTaskEntry,
+  Task,
+  UserProfile,
+} from '../types/wantoo.ts'
 
 const store = useAppStore()
 
-const info = computed(() => store.state.profile || { name: '林以安', bio: '' })
+const info = computed<Partial<UserProfile>>(
+  () => store.state.profile || { name: store.selfName.value, bio: '' },
+)
 const entries = computed(() => store.profileEntries.value)
 
 watch(
@@ -18,11 +28,11 @@ watch(
     if (isVisitor && store.profileTab.value === 'private') {
       store.profileTab.value = 'portfolio'
     }
-  }
+  },
 )
 
-const tabs = computed(() => {
-  const base = [
+const tabs = computed<{ key: ProfileTab; label: string }[]>(() => {
+  const base: { key: ProfileTab; label: string }[] = [
     { key: 'portfolio', label: '旅程紀錄' },
     { key: 'records', label: '參與任務' },
   ]
@@ -32,71 +42,98 @@ const tabs = computed(() => {
   return base
 })
 
-const hiddenTab=ref(false),manage=ref(false),chosen=ref([])
-let touch=0
-function swipe(e){
- if(store.profileTab.value!=='private'||manage.value||selectedItem.value)return
- const dx=e.changedTouches[0].clientX-touch
- if(Math.abs(dx)>65)hiddenTab.value=dx<0
+const hiddenTab = ref(false)
+const manage = ref(false)
+const chosen = ref<number[]>([])
+let touch = 0
+
+function swipe(e: TouchEvent): void {
+  if (store.profileTab.value !== 'private' || manage.value || selectedItem.value) return
+  const dx = (e.changedTouches[0]?.clientX ?? touch) - touch
+  if (Math.abs(dx) > 65) hiddenTab.value = dx < 0
 }
-function applyVisibility(){
- const list=entries.value.tasks.filter(t=>chosen.value.includes(t.id))
- if(list.some(t=>t.participationPublic!==false)&&!confirm('隱藏後，公開心得會一起隱藏，好友也看不到你的參與頭像。是否繼續？'))return
- for(const t of list)store.toggleTaskParticipationPublic(t.id,t.participationPublic===false)
- manage.value=false;chosen.value=[]
+
+function applyVisibility(): void {
+  const list = entries.value.tasks.filter((t) => chosen.value.includes(t.id))
+  if (
+    list.some((t) => t.participationPublic !== false) &&
+    !confirm('隱藏後，公開心得會一起隱藏，好友也看不到你的參與頭像。是否繼續？')
+  )
+    return
+  for (const t of list)
+    store.toggleTaskParticipationPublic(t.id, t.participationPublic === false)
+  manage.value = false
+  chosen.value = []
 }
-function posts(task){
- return [...entries.value.journeys,...(store.visitorMode.value?[]:entries.value.privateEntries)].filter(x=>x.id===task.id).sort((a,b)=>Date.parse(b.record.time)-Date.parse(a.record.time))
+
+function posts(task: Pick<Task, 'id'>): ProfileJourneyEntry[] {
+  return [
+    ...entries.value.journeys,
+    ...(store.visitorMode.value ? [] : entries.value.privateEntries),
+  ]
+    .filter((x) => x.id === task.id)
+    .sort((a, b) => Date.parse(b.record.time) - Date.parse(a.record.time))
 }
-function jump(id){document.getElementById('post-'+id)?.scrollIntoView({block:'center'})}
-watch([hiddenTab,store.profileTab,store.visitorMode],()=>{manage.value=false;chosen.value=[];store.profileFocusKey.value=null})
-const shownItems = computed(() => {
+
+function jump(id: string): void {
+  document.getElementById('post-' + id)?.scrollIntoView({ block: 'center' })
+}
+
+watch([hiddenTab, store.profileTab, store.visitorMode], () => {
+  manage.value = false
+  chosen.value = []
+  store.profileFocusKey.value = null
+})
+
+const shownItems = computed<(ProfileJourneyEntry | ProfileTaskEntry)[]>(() => {
   if (store.profileTab.value === 'portfolio') return entries.value.journeys
   if (store.profileTab.value === 'records') {
     return entries.value.tasks
       .filter((t) => t.participationPublic !== false)
       .map((t) => ({ ...t, key: 'task:' + t.id }))
   }
-if(hiddenTab.value)return entries.value.tasks.filter(t=>t.participationPublic===false).map(t=>({...t,key:'task:'+t.id}))
+  if (hiddenTab.value)
+    return entries.value.tasks
+      .filter((t) => t.participationPublic === false)
+      .map((t) => ({ ...t, key: 'task:' + t.id }))
   return entries.value.privateEntries
 })
 
 const selectedItem = computed(
-  () => shownItems.value.find((t) => t.key === store.profileFocusKey.value) || null
+  () => shownItems.value.find((t) => t.key === store.profileFocusKey.value) || null,
 )
 
 const isJourneyMode = computed(
   () =>
-store.profileTab.value==='portfolio'||(store.profileTab.value==='private'&&!hiddenTab.value)
+    store.profileTab.value === 'portfolio' ||
+    (store.profileTab.value === 'private' && !hiddenTab.value),
 )
 
 const selectedIndex = computed(() =>
-  selectedItem.value
-    ? shownItems.value.findIndex((t) => t.key === selectedItem.value.key)
-    : -1
+  selectedItem.value ? shownItems.value.findIndex((t) => t.key === selectedItem.value?.key) : -1,
 )
 
-function openItem(key) {
+function openItem(key: string): void {
   store.journeyListScroll.value = window.scrollY
   store.profileFocusKey.value = key
   window.scrollTo(0, 0)
 }
 
-function closeArticle() {
+function closeArticle(): void {
   store.profileFocusKey.value = null
   setTimeout(() => window.scrollTo(0, store.journeyListScroll.value), 0)
 }
 
-function openJourneyByKey(key) {
+function openJourneyByKey(key: string): void {
   store.profileFocusKey.value = key
   window.scrollTo(0, 0)
 }
 
-function imageCount(list) {
+function imageCount(list?: MediaItem[]): number {
   return (list || []).filter((m) => m.type !== 'video').length
 }
 
-function editCurrentJourney() {
+function editCurrentJourney(): void {
   const sel = selectedItem.value
   if (!sel) return
   if (sel.record) {
@@ -109,7 +146,7 @@ function editCurrentJourney() {
   }
 }
 
-function onEditSelectedTask() {
+function onEditSelectedTask(): void {
   const sel = selectedItem.value
   if (!sel) return
   const task = store.state.tasks.find((t) => t.id === sel.id)
@@ -128,7 +165,7 @@ function onEditSelectedTask() {
 </script>
 
 <template>
-  <div @touchstart="touch=$event.touches[0].clientX" @touchend="swipe" class="mx-auto w-full max-w-[760px] px-3.5 py-3 sm:px-6 sm:py-[18px]">
+  <div @touchstart="touch = $event.touches[0]?.clientX ?? 0" @touchend="swipe" class="mx-auto w-full max-w-[760px] px-3.5 py-3 sm:px-6 sm:py-[18px]">
     <!-- 旅程文章閱讀視圖 -->
     <article
       v-if="selectedItem && isJourneyMode"
@@ -240,7 +277,7 @@ function onEditSelectedTask() {
             type="button"
             aria-label="查看帳號選項"
             class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border-0 bg-[#e6e6e6] p-0 text-[23px] text-[#141414] sm:h-[84px] sm:w-[84px] sm:text-[28px]"
-            @click="store.openAccountModal('林以安')"
+            @click="store.openAccountModal(store.selfId.value)"
           >
             <img
               v-if="info.avatar"
@@ -248,7 +285,7 @@ function onEditSelectedTask() {
               alt="頭貼"
               class="h-full w-full object-cover"
             />
-            <span v-else>{{ (info.name || '林')[0] }}</span>
+            <span v-else>{{ (info.name || '?')[0] }}</span>
           </button>
 
           <div class="min-w-0 flex-1">
@@ -336,7 +373,7 @@ function onEditSelectedTask() {
           :key="tab.key"
           type="button"
           role="tab"
-          :aria-selected="String(tab.key === store.profileTab.value)"
+          :aria-selected="tab.key === store.profileTab.value"
           class="relative min-h-[46px] flex-1 rounded-none border-0 bg-transparent px-1 py-2 text-xs transition-colors"
           :class="
             tab.key === store.profileTab.value

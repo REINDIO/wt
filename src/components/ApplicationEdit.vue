@@ -1,27 +1,37 @@
-<script setup>
-import {computed,ref} from 'vue'
-import {useAppStore} from '../stores/appStore.js'
-const {task}=defineProps({task:Object})
-const s=useAppStore(),sync=ref(false),editing=ref(false)
-const a=task.application
-const note=ref(a.note??a.answers?.find(x=>x.question==='申請留言')?.answer??'')
-const changed=computed(()=>{
- const current=s.snapshotFor(task)
- return Object.keys(current).some(k=>k!=='sentAt'&&JSON.stringify(current[k])!==JSON.stringify(task.applicationSnapshot?.[k]??(k==='traits'?[]:undefined)))
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useAppStore } from '../stores/appStore.ts'
+import type { ApplicationSnapshot, Task } from '../types/wantoo.ts'
+
+const { task } = defineProps<{ task: Task }>()
+const s = useAppStore()
+const sync = ref(false)
+const editing = ref(false)
+const a = task.application
+const note = ref(a?.note ?? a?.answers?.find((x) => x.question === '申請留言')?.answer ?? '')
+const changed = computed(() => {
+  const current = s.snapshotFor(task)
+  return (Object.keys(current) as (keyof ApplicationSnapshot)[]).some(
+    (k) =>
+      k !== 'sentAt' &&
+      JSON.stringify(current[k]) !==
+        JSON.stringify(task.applicationSnapshot?.[k] ?? (k === 'traits' ? [] : undefined)),
+  )
 })
-function save(){
- a.note=note.value.trim()
- a.answers=(a.answers||[]).filter(x=>x.question!=='申請留言')
- if(a.note)a.answers.push({question:'申請留言',answer:a.note})
- if(sync.value&&changed.value)s.commitApplicationSnapshot(task.id)
- s.saveState()
- editing.value=false
+function save(): void {
+  if (!a) return
+  a.note = note.value.trim()
+  a.answers = (a.answers || []).filter((x) => x.question !== '申請留言')
+  if (a.note) a.answers.push({ question: '申請留言', answer: a.note })
+  if (sync.value && changed.value) s.commitApplicationSnapshot(task.id)
+  s.saveState()
+  editing.value = false
 }
-function cancel(){
- if(!confirm('撤銷此次申請？'))return
- a.status='withdrawn'
- s.saveState()
- s.closeModal()
+function cancel(): void {
+  if (!a || !confirm('撤銷此次申請？')) return
+  a.status = 'withdrawn'
+  s.saveState()
+  s.closeModal()
 }
 </script>
 <template>

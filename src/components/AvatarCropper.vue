@@ -1,19 +1,24 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onBeforeUnmount, nextTick } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
+import { useAppStore } from '../stores/appStore.ts'
 
-const props = defineProps({
-  modelValue: {
-    type: String,
-    default: '',
+withDefaults(
+  defineProps<{
+    modelValue?: string
+  }>(),
+  {
+    modelValue: '',
   },
-})
+)
 
-const emit = defineEmits(['update:modelValue', 'loading-change'])
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  'loading-change': [loading: boolean]
+}>()
 
 const { showToast } = useAppStore()
-const canvasRef = ref(null)
-const fileInputRef = ref(null)
+const canvasRef = ref<HTMLCanvasElement | null>(null)
+const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const cropping = ref(false)
 const loading = ref(false)
@@ -21,22 +26,23 @@ const zoom = ref(1)
 const offsetX = ref(0)
 const offsetY = ref(0)
 
-let bitmap = null
+let bitmap: ImageBitmap | null = null
 let loadVersion = 0
-let dragPoint = null
+let dragPoint: { x: number; y: number } | null = null
 
-function geometry() {
-  const scale =
-    Math.max(320 / bitmap.width, 320 / bitmap.height) * Number(zoom.value)
+function geometry(): { width: number; height: number } {
+  if (!bitmap) return { width: 320, height: 320 }
+  const scale = Math.max(320 / bitmap.width, 320 / bitmap.height) * Number(zoom.value)
   return {
     width: bitmap.width * scale,
     height: bitmap.height * scale,
   }
 }
 
-function draw() {
+function draw(): void {
   if (!bitmap || !canvasRef.value) return
   const ctx = canvasRef.value.getContext('2d')
+  if (!ctx) return
   const { width, height } = geometry()
   const x = (320 - width) / 2 + (Number(offsetX.value) / 100) * ((width - 320) / 2)
   const y = (320 - height) / 2 + (Number(offsetY.value) / 100) * ((height - 320) / 2)
@@ -45,14 +51,14 @@ function draw() {
   ctx.drawImage(bitmap, x, y, width, height)
 }
 
-function resetPosition() {
+function resetPosition(): void {
   zoom.value = 1
   offsetX.value = 0
   offsetY.value = 0
   draw()
 }
 
-function applyCrop() {
+function applyCrop(): void {
   if (!bitmap || !canvasRef.value) return
   draw()
   const dataUrl = canvasRef.value.toDataURL('image/jpeg', 0.9)
@@ -60,7 +66,7 @@ function applyCrop() {
   cropping.value = false
 }
 
-function removeAvatar() {
+function removeAvatar(): void {
   loadVersion++
   loading.value = false
   emit('loading-change', false)
@@ -71,8 +77,9 @@ function removeAvatar() {
   if (fileInputRef.value) fileInputRef.value.value = ''
 }
 
-async function onFileSelect(e) {
-  const file = e.target.files?.[0]
+async function onFileSelect(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement | null
+  const file = input?.files?.[0]
   if (!file) return
   if (
     !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
@@ -105,36 +112,36 @@ async function onFileSelect(e) {
   }
 }
 
-function onPointerDown(e) {
+function onPointerDown(e: PointerEvent): void {
   if (!bitmap || !canvasRef.value) return
   dragPoint = { x: e.clientX, y: e.clientY }
   canvasRef.value.setPointerCapture(e.pointerId)
 }
 
-function onPointerMove(e) {
+function onPointerMove(e: PointerEvent): void {
   if (!dragPoint || !bitmap || !canvasRef.value) return
   const { width, height } = geometry()
   const ratio = 320 / canvasRef.value.getBoundingClientRect().width
-  const clamp = (v) => Math.max(-100, Math.min(100, v))
+  const clamp = (v: number): number => Math.max(-100, Math.min(100, v))
   if (width > 320) {
     offsetX.value = clamp(
-      Number(offsetX.value) + ((e.clientX - dragPoint.x) * ratio * 200) / (width - 320)
+      Number(offsetX.value) + ((e.clientX - dragPoint.x) * ratio * 200) / (width - 320),
     )
   }
   if (height > 320) {
     offsetY.value = clamp(
-      Number(offsetY.value) + ((e.clientY - dragPoint.y) * ratio * 200) / (height - 320)
+      Number(offsetY.value) + ((e.clientY - dragPoint.y) * ratio * 200) / (height - 320),
     )
   }
   dragPoint = { x: e.clientX, y: e.clientY }
   draw()
 }
 
-function onPointerEnd() {
+function onPointerEnd(): void {
   dragPoint = null
 }
 
-function ensureApplied() {
+function ensureApplied(): void {
   if (bitmap && cropping.value) {
     applyCrop()
   }

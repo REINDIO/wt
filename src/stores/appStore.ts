@@ -1,6 +1,6 @@
-import { tags, available, ended, start, settle, revoke, createPoll } from '../utils/rules.js'
-import { reactive, ref, computed, toRaw } from 'vue'
-import { BASE_ACCOUNTS, createSeedState, normalizeTasksState } from '../data/seed.js'
+import { tags, available, ended, start, settle, revoke, createPoll } from '../utils/rules.ts'
+import { reactive, ref, computed } from 'vue'
+import { createEmptyState, normalizeTasksState } from '../data/defaults.ts'
 import {
   ageOf,
   hasTaskActivity,
@@ -8,68 +8,100 @@ import {
   passwordHash,
   personalOpen,
   validBirth,
-} from '../utils/helpers.js'
-import { restoreMedia } from '../utils/media.js'
+} from '../utils/helpers.ts'
+import { restoreMedia } from '../utils/media.ts'
+import type {
+  AppPage,
+  AppState,
+  ApplicationAnswer,
+  ApplicationSnapshot,
+  AuthUser,
+  CompletePersonalPayload,
+  DateRange,
+  ExploreFilter,
+  FriendAction,
+  FriendProfileTab,
+  FriendsTab,
+  MediaItem,
+  ModalProps,
+  ModalState,
+  ModalType,
+  ProfileJourneyEntry,
+  ProfileTab,
+  PublishTaskPayload,
+  SavePersonalRecordPayload,
+  SaveProfilePayload,
+  SaveTaskResultPayload,
+  Task,
+  TaskJoinIssue,
+  TaskStatusMode,
+  UpdateTaskDetailsPayload,
+} from '../types/wantoo.ts'
 
 const AUTH_KEY = 'wantoo-accounts-v1'
 const SESSION_KEY = 'wantoo-session'
 
-function readJSON(key, fallback) {
+function readJSON<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : fallback
+    return raw ? (JSON.parse(raw) as T) : fallback
   } catch {
     return fallback
   }
 }
 
-function loadInitialGlobalState() {
-  const parsed = readJSON('wantoo-v1', null)
+function loadInitialGlobalState(): AppState {
+  const parsed = readJSON<Partial<AppState> | null>('wantoo-v1', null)
   if (parsed?.tasks && parsed?.friends && parsed?.messages) {
-    return normalizeTasksState(parsed)
+    return normalizeTasksState(parsed as AppState)
   }
-  return createSeedState()
+  return createEmptyState()
 }
 
 // 建立全域單例狀態（讓所有頁面與彈窗元件共享響應式狀態）
-const authUsers = ref(readJSON(AUTH_KEY, []))
-// Local demo only. Keep it separate from registered users and legacy imports.
-const demo = { id: 'wantoo-demo', email: '=.=', handle: 'yian', verified: true }
-const currentUser = ref(
-  sessionStorage.getItem(SESSION_KEY) === demo.id ? demo :
+const authUsers = ref<AuthUser[]>(readJSON<AuthUser[]>(AUTH_KEY, []))
+const currentUser = ref<AuthUser | null>(
   authUsers.value.find((u) => u.id === sessionStorage.getItem(SESSION_KEY)) || null,
 )
 
-const state = reactive(loadInitialGlobalState())
+const state = reactive<AppState>(loadInitialGlobalState())
 
 // UI 導覽與暫存狀態
-const page = ref('explore')
+const page = ref<AppPage>('explore')
 const query = ref('')
-const exploreFilter = ref('all')
+const exploreFilter = ref<ExploreFilter>('all')
 const cardIndex = ref(0)
-const expandedTaskId = ref(null)
-const activeRoom = ref(null)
-const activeFriend = ref(null)
-const friendsTab = ref('messages')
+const expandedTaskId = ref<number | null>(null)
+const activeRoom = ref<string | null>(null)
+const activeFriend = ref<string | null>(null)
+const friendsTab = ref<FriendsTab>('messages')
 const editingFriends = ref(false)
-const viewingFriendName = ref(null)
-const friendProfileTab = ref('journeys')
-const friendProfileReturnPage = ref('friends')
+const viewingFriendName = ref<string | null>(null)
+const friendProfileTab = ref<FriendProfileTab>('journeys')
+const friendProfileReturnPage = ref<AppPage>('friends')
 const visitorMode = ref(false)
-const profileTab = ref('portfolio')
-const profileFocusKey = ref(null)
+const profileTab = ref<ProfileTab>('portfolio')
+const profileFocusKey = ref<string | null>(null)
 const journeyListScroll = ref(0)
 
 // Toast 與 Modal 狀態
 const toastMessage = ref('')
-let toastTimer = null
+let toastTimer: ReturnType<typeof setTimeout> | undefined
 
-const modal = reactive({
+const modal = reactive<ModalState>({
   type: null,
   props: {},
 })
 
-function showToast(msg) {
+const selfId = computed(() => currentUser.value?.id || '')
+const selfName = computed(() => state.profile?.name || currentUser.value?.handle || '未命名')
+
+function isSelf(idOrName?: string | null): boolean {
+  if (!idOrName || !selfId.value) return false
+  return idOrName === selfId.value
+}
+
+function showToast(msg: string): void {
   toastMessage.value = msg
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => {
@@ -77,17 +109,17 @@ function showToast(msg) {
   }, 3200)
 }
 
-function openModal(type, props = {}) {
+function openModal(type: ModalType, props: ModalProps = {}): void {
   modal.type = type
   modal.props = props
 }
 
-function closeModal() {
+function closeModal(): void {
   modal.type = null
   modal.props = {}
 }
 
-function saveAuth() {
+function saveAuth(): void {
   try {
     localStorage.setItem(AUTH_KEY, JSON.stringify(authUsers.value))
   } catch {
@@ -95,12 +127,13 @@ function saveAuth() {
   }
 }
 
-function replaceState(nextState) {
-  Object.keys(state).forEach((k) => delete state[k])
+function replaceState(nextState: AppState): void {
+  const record = state as unknown as Record<string, unknown>
+  Object.keys(record).forEach((k) => delete record[k])
   Object.assign(state, nextState)
 }
 
-function saveState() {
+function saveState(): boolean {
   try {
     const storageKey = currentUser.value ? 'wantoo-state-' + currentUser.value.id : 'wantoo-v1'
     localStorage.setItem(storageKey, JSON.stringify(state))
@@ -111,26 +144,29 @@ function saveState() {
   }
 }
 
-function accountsMap() {
-  return {
-    ...BASE_ACCOUNTS,
-    林以安: currentUser.value?.handle || 'yian',
+function accountsMap(): Record<string, string> {
+  const map: Record<string, string> = {}
+  for (const u of authUsers.value) {
+    map[u.id] = u.handle
   }
+  return map
 }
 
-function displayName(name) {
-  return name === '林以安' ? state.profile?.name || name : name
+function displayName(name: string): string {
+  if (isSelf(name)) return selfName.value
+  const user = authUsers.value.find((u) => u.id === name)
+  return user ? user.handle : name
 }
 
-function taskActivityTime(t) {
+function taskActivityTime(t: Task): number {
   return Math.max(
     Number(t.activityAt) || 0,
-    ...(state.messages['task-' + t.id] || []).map((m) => Date.parse(m.time) || 0),
+    ...(state.messages['task-' + t.id] || []).map((m) => Date.parse(m.time || '') || 0),
     ...(t.feed || []).filter((f) => f.shared !== false).map((f) => Date.parse(f.time) || 0),
   )
 }
 
-function touchTaskActivity(t) {
+function touchTaskActivity(t: Task): void {
   const sequence =
     Math.max(
       Number(state.activitySequence) || 0,
@@ -141,7 +177,7 @@ function touchTaskActivity(t) {
   t.activityAt = Date.now()
 }
 
-function nav(targetPage) {
+function nav(targetPage: AppPage): void {
   if (targetPage === 'community') activeRoom.value = null
   if (targetPage !== page.value) {
     activeRoom.value = null
@@ -161,28 +197,23 @@ function nav(targetPage) {
   window.scrollTo(0, 0)
 }
 
-function syncFromHash() {
+function syncFromHash(): void {
   const hash = window.location.hash.replace(/^#/, '')
-  if (['explore', 'community', 'friends', 'profile'].includes(hash)) {
+  if (hash === 'explore' || hash === 'community' || hash === 'friends' || hash === 'profile') {
     page.value = hash
   }
 }
 
-function loadUser(user) {
+function loadUser(user: AuthUser): void {
   currentUser.value = user
   sessionStorage.setItem(SESSION_KEY, user.id)
-  let loaded = readJSON('wantoo-state-' + user.id, null)
-  if (user.id !== demo.id && !loaded && authUsers.value.length === 1) {
-    loaded = readJSON('wantoo-v1', null)
-  }
-  if (!loaded?.tasks || !loaded?.friends || !loaded?.messages) {
-    loaded = createSeedState()
-  }
-  if (user.id === demo.id) {
-    loaded.profile ??= { name: '林以安', regions: '台中', sex: '女', dob: '2000-01-01', complete: true, bio: 'WANTOO 示範帳號', traits: [] }
-  }
-  normalizeTasksState(loaded)
-  replaceState(loaded)
+  const loaded = readJSON<Partial<AppState> | null>('wantoo-state-' + user.id, null)
+  const hydrated: AppState =
+    loaded?.tasks && loaded?.friends && loaded?.messages
+      ? (loaded as AppState)
+      : createEmptyState()
+  normalizeTasksState(hydrated)
+  replaceState(hydrated)
   refresh()
   state.savedTaskIds ??= []
   visitorMode.value = false
@@ -192,14 +223,14 @@ function loadUser(user) {
   exploreFilter.value = 'all'
   cardIndex.value = 0
   expandedTaskId.value = null
-  restoreMedia(state, showToast)
+  void restoreMedia(state, showToast)
   syncFromHash()
   if (!['explore', 'community', 'friends', 'profile'].includes(page.value)) {
     page.value = 'explore'
   }
 }
 
-function signOut() {
+function signOut(): void {
   saveState()
   sessionStorage.removeItem(SESSION_KEY)
   currentUser.value = null
@@ -208,53 +239,54 @@ function signOut() {
 }
 
 // ===== 認證相關操作 =====
-async function registerAccount({ handle, email, password }) {
+async function registerAccount({
+  handle,
+  email,
+  password,
+}: {
+  handle: string
+  email: string
+  password: string
+}): Promise<void> {
   const cleanHandle = handle.trim().toLowerCase()
   const cleanEmail = email.trim().toLowerCase()
   if (!/^[a-z0-9_]{3,24}$/.test(cleanHandle)) {
     throw new Error('帳號格式不符。')
   }
-  if (cleanEmail === demo.email) throw new Error('此帳號保留給示範使用。')
-  const existingHandles = Object.values(accountsMap())
-  if (
-    authUsers.value.some((u) => u.email === cleanEmail || u.handle === cleanHandle) ||
-    existingHandles.includes(cleanHandle)
-  ) {
+  if (authUsers.value.some((u) => u.email === cleanEmail || u.handle === cleanHandle)) {
     throw new Error('信箱或帳號已使用。')
   }
   const salt = crypto.randomUUID()
-  const user = {
+  const user: AuthUser = {
     id: crypto.randomUUID(),
     email: cleanEmail,
     handle: cleanHandle,
     salt,
     hash: await passwordHash(password, salt),
-    verified: false,
+    verified: true,
   }
   authUsers.value.push(user)
   saveAuth()
-  openModal('verify', { userId: user.id })
+  loadUser(user)
 }
 
-async function loginAccount({ email, password }) {
-  if (email.trim() === demo.email) {
-    if (password !== '=v=b') throw new Error('信箱或密碼不正確。')
-    loadUser(demo)
-    return
-  }
+async function loginAccount({
+  email,
+  password,
+}: {
+  email: string
+  password: string
+}): Promise<void> {
   const cleanEmail = email.trim().toLowerCase()
   const user = authUsers.value.find((u) => u.email === cleanEmail)
-  if (!user || (await passwordHash(password, user.salt)) !== user.hash) {
+  if (!user || !user.salt || (await passwordHash(password, user.salt)) !== user.hash) {
     throw new Error('信箱或密碼不正確。')
   }
-  if (!user.verified) {
-    openModal('verify', { userId: user.id })
-  } else {
-    loadUser(user)
-  }
+  loadUser(user)
 }
 
-function completeVerification(userId) {
+function completeVerification(userId?: string): void {
+  if (!userId) return
   const user = authUsers.value.find((u) => u.id === userId)
   if (!user) return
   user.verified = true
@@ -263,18 +295,24 @@ function completeVerification(userId) {
   loadUser(user)
 }
 
-async function resetUserPassword({ email, password }) {
+async function resetUserPassword({
+  email,
+  password,
+}: {
+  email: string
+  password: string
+}): Promise<boolean> {
   const cleanEmail = email.trim().toLowerCase()
   const user = authUsers.value.find((u) => u.email === cleanEmail)
   if (!user) {
-    showToast('沒有這個本機測試帳號。')
+    showToast('找不到此信箱帳號。')
     return false
   }
   user.salt = crypto.randomUUID()
   user.hash = await passwordHash(password, user.salt)
   saveAuth()
   closeModal()
-  showToast('測試密碼已更新。')
+  showToast('密碼已更新。')
   return true
 }
 
@@ -283,45 +321,60 @@ const isAuthenticated = computed(() => !!currentUser.value)
 const isProfileComplete = computed(() => !!state.profile?.complete)
 const isReady = computed(() => isAuthenticated.value && isProfileComplete.value)
 
-const range = reactive({ from: '', to: '' })
+const range = reactive<DateRange>({ from: '', to: '' })
 const clock = ref(Date.now())
-function refresh() {
+
+function refresh(): void {
   clock.value = Date.now()
   let dirty = false
   for (const t of state.tasks) {
-    const prev = [t.status, t.poll?.open]
+    const prev: [string, boolean | undefined] = [t.status, t.poll?.open]
     settle(t, clock.value)
     if (prev[0] !== t.status || prev[1] !== t.poll?.open) dirty = true
   }
   if (dirty) saveState()
 }
-function propose(t, end = '') {
+
+function propose(t: Task, end = ''): void {
   refresh()
-  if (ended(t) || t.poll?.open) return showToast('已有投票或任務已結束')
+  if (ended(t) || t.poll?.open) {
+    showToast('已有投票或任務已結束')
+    return
+  }
   if (
     end &&
     (Date.parse(end) <= Date.now() ||
-      [t.startAt, t.registrationStart, t.deadline].some((x) => Date.parse(x) >= Date.parse(end)))
-  )
-    return showToast('請選擇晚於現在、開始與報名時間的日期')
-  if (end && t.owner === '林以安' && (t.people <= 1 || Date.parse(end) >= Date.parse(t.endAt)))
+      [t.startAt, t.registrationStart, t.deadline].some(
+        (x) => Date.parse(x || '') >= Date.parse(end),
+      ))
+  ) {
+    showToast('請選擇晚於現在、開始與報名時間的日期')
+    return
+  }
+  if (end && isSelf(t.owner) && (t.people <= 1 || Date.parse(end) >= Date.parse(t.endAt || '')))
     t.endAt = end
-  else if (!createPoll(t, Date.now(), end))
-    return showToast('尚無足夠紀錄確認失聯 14 天，申請未公開')
+  else if (!createPoll(t, Date.now(), end, selfId.value)) {
+    showToast('尚無足夠紀錄確認失聯 14 天，申請未公開')
+    return
+  }
   saveState()
   openTaskActivity('task-' + t.id)
 }
-function vote(t, key, choice) {
+
+function vote(t: Task, key: string, choice: boolean): void {
   refresh()
   const p = t.poll
   if (!p?.open || !t.joined || !p.eligible || p.revoked?.includes(key)) return
   p.votes[key] = choice
   saveState()
 }
-function canDelete(t) {
+
+function canDelete(t?: Task | null): boolean {
+  if (!t) return false
   return ended(t) || (!t.joined && t.application?.status !== 'pending')
 }
-function archive(t) {
+
+function archive(t: Task): void {
   if (t.application) (t.history ??= []).push(t.application)
   t.removed = false
 }
@@ -333,7 +386,7 @@ const filteredTasks = computed(() => {
   const mode = exploreFilter.value
 
   return state.tasks.filter((t) => {
-    if (!available(t, range, clock.value)) return false
+    if (!available(t, range, clock.value, selfId.value)) return false
     if (mode === 'saved') {
       if (!savedSet.has(t.id)) return false
     } else {
@@ -341,8 +394,8 @@ const filteredTasks = computed(() => {
       if (mode === 'personal' && t.type !== 'personal') return false
     }
     if (!q) return true
-    return [t.id, t.title, t.desc, t.tags || '', t.owner, map[t.owner] || ''].some((v) =>
-      String(v).toLocaleLowerCase().includes(q),
+    return [t.id, t.title, t.desc, t.tags || '', displayName(t.owner), map[t.owner] || ''].some(
+      (v) => String(v).toLocaleLowerCase().includes(q),
     )
   })
 })
@@ -352,10 +405,9 @@ const matchedAccounts = computed(() => {
   if (!q) return []
   const map = accountsMap()
   return Object.keys(map).filter(
-    (n) =>
-      n.toLowerCase().includes(q) ||
-      map[n].includes(q) ||
-      (n === '林以安' && state.profile?.name?.toLowerCase().includes(q)),
+    (id) =>
+      displayName(id).toLowerCase().includes(q) ||
+      map[id].toLowerCase().includes(q),
   )
 })
 
@@ -378,30 +430,28 @@ const acceptedFriends = computed(() => state.friends.filter((f) => f.state === '
 const friendRequests = computed(() =>
   state.friends
     .filter((f) => ['incoming', 'pending'].includes(f.state))
-    .sort((a, b) => (Date.parse(b.requestedAt) || 0) - (Date.parse(a.requestedAt) || 0)),
+    .sort((a, b) => (Date.parse(b.requestedAt || '') || 0) - (Date.parse(a.requestedAt || '') || 0)),
 )
 
 const hasIncomingFriendRequest = computed(() => state.friends.some((f) => f.state === 'incoming'))
 
 const profileEntries = computed(() => {
   const tasks = state.tasks.filter((t) => t.joined || t.participated)
-  const journeys = []
-  const privateEntries = []
+  const journeys: ProfileJourneyEntry[] = []
+  const privateEntries: ProfileJourneyEntry[] = []
   for (const t of tasks) {
-    {
-      for (const r of t.completions || []) {
-        const entry = {
-          ...t,
-          key: 'run:' + t.id + ':' + r.id,
-          record: r,
-          reflection: r.text || '完成了一次任務',
-          resultMedia: r.media,
-          public: r.public,
-          date: (r.time || '').slice(0, 10),
-        }
-        entry.hiddenByTask = r.public && t.participationPublic === false
-        ;(entry.hiddenByTask || !r.public ? privateEntries : journeys).push(entry)
+    for (const r of t.completions || []) {
+      const entry: ProfileJourneyEntry = {
+        ...t,
+        key: 'run:' + t.id + ':' + r.id,
+        record: r,
+        reflection: r.text || '完成了一次任務',
+        resultMedia: r.media,
+        public: r.public,
+        date: (r.time || '').slice(0, 10),
       }
+      entry.hiddenByTask = r.public && t.participationPublic === false
+      ;(entry.hiddenByTask || !r.public ? privateEntries : journeys).push(entry)
     }
   }
   for (const list of [journeys, privateEntries])
@@ -410,22 +460,22 @@ const profileEntries = computed(() => {
 })
 
 // ===== 業務邏輯方法 =====
-function snapshotFor(task) {
-  const p = state.profile || {}
+function snapshotFor(task: Task): ApplicationSnapshot {
+  const p = state.profile
   return {
-    nickname: p.name || currentUser.value?.handle || '新夥伴',
-    handle: currentUser.value?.handle || 'yian',
-    avatar: p.avatar || '',
-    age: ageOf(p.dob),
-    regions: p.regions || '',
-    traits: [...(p.traits || [])],
-    bio: p.bio || '',
-    sex: task.genderRule ? p.sex : undefined,
+    nickname: p?.name || currentUser.value?.handle || '未命名',
+    handle: currentUser.value?.handle || '',
+    avatar: p?.avatar || '',
+    age: ageOf(p?.dob),
+    regions: p?.regions || '',
+    traits: [...(p?.traits || [])],
+    bio: p?.bio || '',
+    sex: task.genderRule ? p?.sex : undefined,
     sentAt: new Date().toISOString(),
   }
 }
 
-function previewMessage(key) {
+function previewMessage(key: string): string {
   const task = state.tasks.find((t) => 'task-' + t.id === key)
   if (task?.left && !task.application) return '已退出'
   if (task?.application?.status === 'withdrawn') return '已撤銷'
@@ -434,15 +484,15 @@ function previewMessage(key) {
   }
   if (task?.type === 'personal') {
     const f = task.feed?.at(-1)
-    return f ? `${f.name === '林以安' ? '你' : f.name}：${f.text}` : '尚無完成分享'
+    return f ? `${isSelf(f.name) ? '你' : displayName(f.name)}：${f.text}` : '尚無完成分享'
   }
   const m = (state.messages[key] || []).at(-1)
   return m
-    ? `${m.name === '林以安' ? '你' : m.name}：${m.text || (m.media?.length ? '照片／影片' : '')}`
+    ? `${isSelf(m.name) ? '你' : displayName(m.name)}：${m.text || (m.media?.length ? '照片／影片' : '')}`
     : '尚無訊息'
 }
 
-function openTaskActivity(key) {
+function openTaskActivity(key: string): void {
   const task = state.tasks.find((t) => 'task-' + t.id === key)
   if (task) {
     task.activityUnread = false
@@ -454,12 +504,12 @@ function openTaskActivity(key) {
   }
 }
 
-function openAccountModal(name) {
+function openAccountModal(name: string): void {
   openModal('account', { name })
 }
 
-function openFriendProfile(name, returnTo = null) {
-  if (name === '林以安') {
+function openFriendProfile(name: string, returnTo: AppPage | null = null): void {
+  if (isSelf(name)) {
     visitorMode.value = false
     nav('profile')
     return
@@ -471,13 +521,13 @@ function openFriendProfile(name, returnTo = null) {
   window.scrollTo(0, 0)
 }
 
-function openFriendChat(name) {
+function openFriendChat(name: string): void {
   friendsTab.value = 'messages'
   activeFriend.value = name
   page.value = 'friends'
 }
 
-function finishJoin(task) {
+function finishJoin(task: Task): void {
   refresh()
   if (ended(task) || task.joined) return
   if (isTaskFull(task)) {
@@ -488,8 +538,11 @@ function finishJoin(task) {
   task.participationPublic = task.participationPublic !== false
   task.removed = false
   if (task.left) {
-    if (task.type === 'personal') task.feed = task.frozen || []
-    else state.messages['task-' + task.id] = task.frozen || []
+    if (task.type === 'personal') task.feed = (task.frozen || []) as NonNullable<Task['feed']>
+    else
+      state.messages['task-' + task.id] = (task.frozen || []) as NonNullable<
+        AppState['messages'][string]
+      >
     task.left = false
     delete task.frozen
   }
@@ -497,8 +550,8 @@ function finishJoin(task) {
     const list = (state.messages['task-' + task.id] ??= [])
     list.push({
       welcome: true,
-      name: '林以安',
-      text: '歡迎 ' + displayName('林以安') + ' 加入任務',
+      name: selfId.value,
+      text: '歡迎 ' + selfName.value + ' 加入任務',
       time: new Date().toISOString(),
     })
   }
@@ -512,11 +565,11 @@ function finishJoin(task) {
   showToast('已加入，可在任務交流區查看。')
 }
 
-function isTaskSaved(taskId) {
+function isTaskSaved(taskId: number): boolean {
   return Array.isArray(state.savedTaskIds) && state.savedTaskIds.includes(taskId)
 }
 
-function toggleSaveTask(taskId) {
+function toggleSaveTask(taskId: number): void {
   state.savedTaskIds ??= []
   const idx = state.savedTaskIds.indexOf(taskId)
   if (idx >= 0) {
@@ -532,9 +585,9 @@ function toggleSaveTask(taskId) {
 /**
  * 檢查探索頁任務的可報名限制，統一提供給卡片狀態標籤、CTA 按鈕與 joinTask 使用
  */
-function getTaskJoinIssue(task) {
-  if (!task || task.joined || task.owner === '林以安') return null
-  if (Date.parse(start(task)) > Date.now())
+function getTaskJoinIssue(task?: Task | null): TaskJoinIssue | null {
+  if (!task || task.joined || isSelf(task.owner)) return null
+  if (Date.parse(start(task) || '') > Date.now())
     return { code: 'early', label: '尚未開放', toast: '報名尚未開始' }
   if (task.status === '已完成' || task.status === '已結束' || task.closed) {
     return { code: 'closed', label: '已結束', toast: '此任務已結束招募。' }
@@ -566,7 +619,7 @@ function getTaskJoinIssue(task) {
   return null
 }
 
-function joinAfterDisclosure(taskId) {
+function joinAfterDisclosure(taskId: number): void {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task || task.joined || task.status === '已完成' || task.status === '已結束' || task.closed)
     return
@@ -598,11 +651,11 @@ function joinAfterDisclosure(taskId) {
   finishJoin(task)
 }
 
-function joinTask(taskId) {
+function joinTask(taskId: number): void {
   if (!isAuthenticated.value) return
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task) return
-  if (task.owner === '林以安') {
+  if (isSelf(task.owner)) {
     nav('community')
     openTaskActivity('task-' + task.id)
     return
@@ -612,7 +665,6 @@ function joinTask(taskId) {
     joinAfterDisclosure(taskId)
     return
   }
-  // 先檢查額滿、截止時間與招募狀態，避免未通過前就彈出報名快照確認
   if (task.status === '已完成' || task.status === '已結束' || task.closed) {
     showToast('此任務已結束招募。')
     return
@@ -625,7 +677,6 @@ function joinTask(taskId) {
     showToast('報名已截止。')
     return
   }
-  // 團體任務報名需有基本資料（生日/地區/生理性別），若尚未補齊則導向補齊並於儲存後接續報名
   if (!isProfileComplete.value) {
     openModal('editProfile', {
       promptReason: '參加團體任務前，請先補齊基本資料，供產生報名快照與條件檢核。',
@@ -644,7 +695,7 @@ function joinTask(taskId) {
   })
 }
 
-function commitApplicationSnapshot(taskId, onConfirmed) {
+function commitApplicationSnapshot(taskId: number, onConfirmed?: () => void): void {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task) return
   const snapshot = snapshotFor(task)
@@ -658,7 +709,7 @@ function commitApplicationSnapshot(taskId, onConfirmed) {
   onConfirmed?.()
 }
 
-function submitReviewApplication(taskId, note) {
+function submitReviewApplication(taskId: number, note: string): void {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task) return
   archive(task)
@@ -673,7 +724,7 @@ function submitReviewApplication(taskId, note) {
   showToast('已送出申請，等待發布者審核。')
 }
 
-function submitQuestionnaire(taskId, answers, skipped = false) {
+function submitQuestionnaire(taskId: number, answers: ApplicationAnswer[], skipped = false): void {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task) return
   const isPersonal = task.type === 'personal'
@@ -693,31 +744,7 @@ function submitQuestionnaire(taskId, answers, skipped = false) {
   }
 }
 
-function simulateReviewResult(taskId, approve) {
-  const task = state.tasks.find((t) => t.id === taskId)
-  refresh()
-  if (!task || ended(task) || task.application?.status !== 'pending') return
-  if (approve) {
-    if (isTaskFull(task)) {
-      showToast('人數已滿，無法通過。')
-      return
-    }
-    if (task.application) task.application.status = 'approved'
-    activeRoom.value = null
-    closeModal()
-    finishJoin(task)
-  } else {
-    if (task.application) task.application.status = 'declined'
-    task.activityUnread = true
-    touchTaskActivity(task)
-    activeRoom.value = null
-    saveState()
-    closeModal()
-    showToast('模擬結果：申請未通過，可重新填答。')
-  }
-}
-
-function publishTask(formPayload) {
+function publishTask(formPayload: PublishTaskPayload): boolean {
   const isPersonal = formPayload.type === 'personal'
   const from = isPersonal ? formPayload.openFrom : formPayload.startAt
   const to = isPersonal ? formPayload.openUntil : formPayload.endAt
@@ -778,7 +805,7 @@ function publishTask(formPayload) {
   }
 
   const nextId = Math.max(1000, ...state.tasks.map((t) => t.id)) + 1
-  const newTask = {
+  const newTask: Task = {
     ...formPayload,
     id: nextId,
     title: formPayload.title.trim(),
@@ -790,7 +817,7 @@ function publishTask(formPayload) {
     reviewMode: isPersonal ? 'no' : formPayload.reviewMode,
     questions,
     place: formPayload.locationMode === 'online' ? '線上' : formPayload.place?.trim() || '不限地點',
-    owner: '林以安',
+    owner: selfId.value,
     people: 1,
     joined: true,
     participated: true,
@@ -813,7 +840,7 @@ function publishTask(formPayload) {
   return true
 }
 
-function sendMessage(roomKey, text, media = []) {
+function sendMessage(roomKey: string, text: string, media: MediaItem[] = []): boolean {
   refresh()
   const target = state.tasks.find((t) => 'task-' + t.id === roomKey)
   if (target && (!target.joined || ended(target))) return false
@@ -821,7 +848,7 @@ function sendMessage(roomKey, text, media = []) {
   if (!cleanText && !media.length) return false
   state.messages[roomKey] ??= []
   state.messages[roomKey].push({
-    name: '林以安',
+    name: selfId.value,
     text: cleanText,
     media: [...media],
     time: new Date().toISOString(),
@@ -832,9 +859,9 @@ function sendMessage(roomKey, text, media = []) {
   return true
 }
 
-function publishAnnouncement(taskId, text, media = []) {
+function publishAnnouncement(taskId: number, text: string, media: MediaItem[] = []): boolean {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task || ended(task) || task.owner !== '林以安' || !task.joined) return false
+  if (!task || ended(task) || !isSelf(task.owner) || !task.joined) return false
   const cleanText = text.trim()
   if (!cleanText) {
     showToast('請填寫公告內容。')
@@ -844,7 +871,7 @@ function publishAnnouncement(taskId, text, media = []) {
   task.feed.push({
     id: crypto.randomUUID(),
     kind: 'announcement',
-    name: '林以安',
+    name: selfId.value,
     text: cleanText,
     media: [...media],
     time: new Date().toISOString(),
@@ -857,14 +884,17 @@ function publishAnnouncement(taskId, text, media = []) {
   return true
 }
 
-function completePersonalTask(taskId, { text, media, shared, isPublic }) {
+function completePersonalTask(
+  taskId: number,
+  { text, media, shared, isPublic }: CompletePersonalPayload,
+): boolean {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task || !task.joined) return false
   if (!personalOpen(task)) {
     showToast('任務已截止，無法新增完成紀錄。')
     return false
   }
-  const owner = task.owner === '林以安'
+  const owner = isSelf(task.owner)
   const cleanText = text.trim()
   const finalShared = owner || !!shared
   const finalPublic = !!isPublic
@@ -884,7 +914,7 @@ function completePersonalTask(taskId, { text, media, shared, isPublic }) {
   task.completions.push(record)
   if (finalShared) {
     task.feed ??= []
-    task.feed.push({ ...record, name: '林以安' })
+    task.feed.push({ ...record, name: selfId.value })
     touchTaskActivity(task)
   }
   delete task.execution
@@ -895,7 +925,7 @@ function completePersonalTask(taskId, { text, media, shared, isPublic }) {
   return true
 }
 
-function askPersonalQuestion(taskId, questionText) {
+function askPersonalQuestion(taskId: number, questionText: string): void {
   const task = state.tasks.find((t) => t.id === taskId)
   const clean = questionText.trim()
   if (!task || ended(task) || !clean) return
@@ -904,7 +934,7 @@ function askPersonalQuestion(taskId, questionText) {
   saveState()
 }
 
-function replyPersonalQuestion(taskId, qIndex, replyText) {
+function replyPersonalQuestion(taskId: number, qIndex: number, replyText: string): void {
   const task = state.tasks.find((t) => t.id === taskId)
   const clean = replyText.trim()
   if (ended(task) || !task?.queries?.[qIndex] || !clean) return
@@ -912,7 +942,7 @@ function replyPersonalQuestion(taskId, qIndex, replyText) {
   saveState()
 }
 
-function addPersonalFaq(taskId, q, a) {
+function addPersonalFaq(taskId: number, q: string, a: string): void {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task || ended(task) || !q.trim() || !a.trim()) return
   task.faq ??= []
@@ -921,9 +951,9 @@ function addPersonalFaq(taskId, q, a) {
   showToast('已公開常見問答。')
 }
 
-function leaveTask(taskId) {
+function leaveTask(taskId: number): void {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task || task.owner === '林以安') return
+  if (!task || isSelf(task.owner)) return
   refresh()
   if (!task.joined || ended(task)) return
   if (task.poll?.eligible) revoke(task.poll, 'me')
@@ -932,7 +962,7 @@ function leaveTask(taskId) {
     JSON.stringify(
       task.type === 'personal' ? task.feed || [] : state.messages['task-' + task.id] || [],
     ),
-  )
+  ) as NonNullable<Task['frozen']>
   task.joined = false
   task.participated = true
   task.people = Math.max(0, task.people - 1)
@@ -943,22 +973,32 @@ function leaveTask(taskId) {
   showToast('已退出任務。')
 }
 
-function saveProfile({ name, regions, sex, dob, confirmDob, bio, traits = [], avatar, onSaved }) {
-  const existing = state.profile || {}
+function saveProfile({
+  name,
+  regions,
+  sex,
+  dob,
+  confirmDob,
+  bio,
+  traits = [],
+  avatar,
+  onSaved,
+}: SaveProfilePayload): boolean {
+  const existing = state.profile
   const cleanName = name.trim()
   const cleanRegions = regions.trim()
-  const finalDob = existing.dob || dob
+  const finalDob = existing?.dob || dob
 
   if (!cleanName || !cleanRegions || !sex) {
     showToast('請填寫暱稱、活動地區與生理性別。')
     return false
   }
-  if (!existing.dob && (!validBirth(finalDob) || !confirmDob)) {
+  if (!existing?.dob && (!validBirth(finalDob) || !confirmDob)) {
     showToast('請填寫有效出生日期並確認。')
     return false
   }
 
-  const wasComplete = !!existing.complete
+  const wasComplete = !!existing?.complete
   state.profile = {
     ...existing,
     name: cleanName,
@@ -992,9 +1032,12 @@ function saveProfile({ name, regions, sex, dob, confirmDob, bio, traits = [], av
 /**
  * 房主編輯任務基本內容（名稱、簡介、地點、人數上限或個人任務完成條件）
  */
-function updateTaskDetails(taskId, { title, desc, place, capacity, condition }) {
+function updateTaskDetails(
+  taskId: number,
+  { title, desc, place, capacity, condition }: UpdateTaskDetailsPayload,
+): boolean {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task || task.owner !== '林以安') return false
+  if (!task || !isSelf(task.owner)) return false
   const cleanTitle = String(title || '').trim()
   const cleanDesc = String(desc || '').trim()
   if (!cleanTitle || !cleanDesc) {
@@ -1034,11 +1077,14 @@ function updateTaskDetails(taskId, { title, desc, place, capacity, condition }) 
 /**
  * 房主切換任務招募／結案狀態（'completed' | 'closed' | 'open'）
  */
-function setTaskStatus(taskId, mode) {
+function setTaskStatus(taskId: number, mode: TaskStatusMode): boolean {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task || task.owner !== '林以安') return false
+  if (!task || !isSelf(task.owner)) return false
   if (ended(task)) return false
-  if (mode === 'completed' && task.type === 'group') return propose(task)
+  if (mode === 'completed' && task.type === 'group') {
+    propose(task)
+    return true
+  }
   if (mode === 'completed') task.status = '已結束'
   else task.closed = mode === 'closed'
   touchTaskActivity(task)
@@ -1046,7 +1092,10 @@ function setTaskStatus(taskId, mode) {
   return true
 }
 
-function saveTaskResult(taskId, { reflection, media, isPublic }) {
+function saveTaskResult(
+  taskId: number,
+  { reflection, media, isPublic }: SaveTaskResultPayload,
+): boolean {
   const task = state.tasks.find((t) => t.id === taskId)
   const clean = reflection.trim()
   if (!task || !clean) {
@@ -1068,7 +1117,11 @@ function saveTaskResult(taskId, { reflection, media, isPublic }) {
   return true
 }
 
-function savePersonalRecord(taskId, recordId, { text, media, isPublic }) {
+function savePersonalRecord(
+  taskId: number,
+  recordId: string,
+  { text, media, isPublic }: SavePersonalRecordPayload,
+): boolean {
   const task = state.tasks.find((t) => t.id === taskId)
   const record = task?.completions?.find((r) => r.id === recordId)
   if (!task || !record) return false
@@ -1092,7 +1145,7 @@ function savePersonalRecord(taskId, recordId, { text, media, isPublic }) {
   return true
 }
 
-function toggleTaskParticipationPublic(taskId, nextValue) {
+function toggleTaskParticipationPublic(taskId: number, nextValue?: boolean): void {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task) return
   task.participationPublic =
@@ -1103,7 +1156,7 @@ function toggleTaskParticipationPublic(taskId, nextValue) {
   }
 }
 
-function handleFriendAction(name, action) {
+function handleFriendAction(name: string, action: FriendAction): void {
   const person = state.friends.find((f) => f.name === name)
   if (!person) return
   if (action === 'request') {
@@ -1119,8 +1172,6 @@ function handleFriendAction(name, action) {
     person.state = 'none'
   } else if (action === 'cancel' && person.state === 'pending') {
     person.state = 'none'
-  } else if (action === 'simulate' && person.state === 'pending') {
-    person.state = 'friend'
   } else if (action === 'remove' && person.state === 'friend') {
     person.state = 'none'
     delete person.requestedAt
@@ -1130,28 +1181,11 @@ function handleFriendAction(name, action) {
   saveState()
 }
 
-function resetDemoData() {
-  const retainedProfile = state.profile ? structuredClone(toRaw(state.profile)) : undefined
-  const fresh = createSeedState()
-  if (retainedProfile) fresh.profile = retainedProfile
-  replaceState(fresh)
-  saveState()
-  activeRoom.value = null
-  activeFriend.value = null
-  exploreFilter.value = 'all'
-  cardIndex.value = 0
-  expandedTaskId.value = null
-  query.value = ''
-  profileFocusKey.value = null
-  closeModal()
-  showToast('已恢復示例資料。')
-}
-
 // 初始化：若已有有效 session 立刻載入使用者狀態，並監聽 hash 切換
 if (currentUser.value) {
   loadUser(currentUser.value)
 } else {
-  restoreMedia(state, showToast)
+  void restoreMedia(state, showToast)
   syncFromHash()
 }
 
@@ -1167,6 +1201,7 @@ if (import.meta.hot)
     clearInterval(ticker)
     window.removeEventListener('focus', refresh)
   })
+
 export function useAppStore() {
   return {
     tags,
@@ -1181,6 +1216,9 @@ export function useAppStore() {
     state,
     authUsers,
     currentUser,
+    selfId,
+    selfName,
+    isSelf,
     isAuthenticated,
     isProfileComplete,
     isReady,
@@ -1235,7 +1273,6 @@ export function useAppStore() {
     commitApplicationSnapshot,
     submitReviewApplication,
     submitQuestionnaire,
-    simulateReviewResult,
     publishTask,
     sendMessage,
     publishAnnouncement,
@@ -1251,6 +1288,5 @@ export function useAppStore() {
     savePersonalRecord,
     toggleTaskParticipationPublic,
     handleFriendAction,
-    resetDemoData,
   }
 }

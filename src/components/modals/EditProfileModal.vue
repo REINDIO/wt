@@ -1,16 +1,17 @@
-<script setup>
+<script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useAppStore } from '../../stores/appStore.js'
-import { ageOf, today } from '../../utils/helpers.js'
+import { useAppStore } from '../../stores/appStore.ts'
+import { ageOf, today } from '../../utils/helpers.ts'
 import AvatarCropper from '../AvatarCropper.vue'
+import type { UserProfile } from '../../types/wantoo.ts'
 
 const store = useAppStore()
-const info = store.state.profile || {
-  name: '林以安',
-  bio: '喜歡散步、紙張，以及和有趣的人一起做事。',
+const info: Partial<UserProfile> = store.state.profile || {
+  name: store.currentUser.value?.handle || '',
+  bio: '',
 }
 
-const cropperRef = ref(null)
+const cropperRef = ref<InstanceType<typeof AvatarCropper> | null>(null)
 const cropLoading = ref(false)
 
 const form = reactive({
@@ -19,14 +20,15 @@ const form = reactive({
   sex: info.sex || '',
   dob: info.dob || '',
   confirmDob: false,
-  name: info.name || '林以安',
-  traits:(info.traits||[]).join('，'),bio: info.bio || '',
+  name: info.name || store.currentUser.value?.handle || '',
+  traits: (info.traits || []).join('，'),
+  bio: info.bio || '',
 })
 
 const hasLockedDob = !!info.dob
 const sexOptions = ['女性', '男性', '其他', '不願透露']
 
-function onSubmit() {
+function onSubmit(): void {
   if (cropLoading.value) {
     store.showToast('照片處理中，請稍候。')
     return
@@ -38,7 +40,8 @@ function onSubmit() {
     sex: form.sex,
     dob: form.dob,
     confirmDob: form.confirmDob,
-    traits:store.tags(form.traits),bio: form.bio,
+    traits: store.tags(form.traits),
+    bio: form.bio,
     avatar: form.avatar,
     onSaved: store.modal.props?.onSaved,
   })

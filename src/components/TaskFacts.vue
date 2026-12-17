@@ -1,12 +1,10 @@
-<script setup>
-import { feeTag, reviewTag } from '../utils/helpers.js'
+<script setup lang="ts">
+import { feeTag, reviewTag } from '../utils/helpers.ts'
+import type { Task } from '../types/wantoo.ts'
 
-defineProps({
-  task: {
-    type: Object,
-    required: true,
-  },
-})
+defineProps<{
+  task: Task
+}>()
 </script>
 
 <template>

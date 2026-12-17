@@ -1,25 +1,18 @@
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
 import MediaTag from './MediaTag.vue'
-import { getMediaCreditSources } from '../utils/helpers.js'
+import type { MediaItem } from '../types/wantoo.ts'
 
-const props = defineProps({
-  items: {
-    type: Array,
-    default: () => [],
+withDefaults(
+  defineProps<{
+    items?: MediaItem[]
+    creditItems?: MediaItem[] | null
+    inBubble?: boolean
+  }>(),
+  {
+    items: () => [],
+    creditItems: null,
+    inBubble: false,
   },
-  creditItems: {
-    type: Array,
-    default: null,
-  },
-  inBubble: {
-    type: Boolean,
-    default: false,
-  },
-})
-
-const creditSources = computed(() =>
-  getMediaCreditSources(props.creditItems ?? [])
 )
 </script>
 
@@ -40,21 +33,4 @@ const creditSources = computed(() =>
       />
     </figure>
   </div>
-  <p
-    v-if="creditSources.length"
-    class="my-2.5 text-[9px] sm:text-[10px] leading-relaxed text-[#777777]"
-  >
-    情境示意照，非真實活動現場 ·
-    <template v-for="(url, i) in creditSources" :key="url">
-      <span v-if="i > 0"> / </span>
-      <a
-        :href="url"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="underline hover:text-[#141414]"
-      >
-        Pexels {{ i + 1 }}
-      </a>
-    </template>
-  </p>
 </template>

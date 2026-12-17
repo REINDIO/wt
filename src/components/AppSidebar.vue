@@ -1,33 +1,40 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
+import { useAppStore } from '../stores/appStore.ts'
+import type { AppPage } from '../types/wantoo.ts'
 
 const store = useAppStore()
 
-const navItems = [
+interface NavItem {
+  key: AppPage
+  icon: string
+  label: string
+}
+
+const navItems: NavItem[] = [
   { key: 'explore', icon: '◈', label: '探索任務' },
   { key: 'community', icon: '☷', label: '任務交流' },
   { key: 'friends', icon: '☏', label: '好友動態' },
   { key: 'profile', icon: '◎', label: '我的足跡' },
 ]
 
-const selfName = computed(() => store.state.profile?.name || '林以安')
+const selfName = computed(() => store.selfName.value)
 const selfAvatar = computed(() => store.state.profile?.avatar || '')
 
-function isActive(key) {
+function isActive(key: AppPage): boolean {
   if (store.page.value === 'taskdetail') return key === 'community'
   if (store.page.value === 'friendprofile') return key === 'friends'
   if (store.page.value === 'publish') return key === 'explore'
   return store.page.value === key
 }
 
-function hasUnread(key) {
+function hasUnread(key: AppPage): boolean {
   if (key === 'community') return store.hasUnreadTaskActivity.value
   if (key === 'friends') return store.hasIncomingFriendRequest.value
   return false
 }
 
-function ariaLabel(item) {
+function ariaLabel(item: NavItem): string {
   if (item.key === 'community' && store.hasUnreadTaskActivity.value) {
     return '任務交流，有未讀動態'
   }
@@ -87,7 +94,7 @@ function ariaLabel(item) {
         type="button"
         aria-label="查看我的帳號選項"
         class="grid h-[42px] w-[42px] shrink-0 place-items-center overflow-hidden rounded-full border-0 bg-[#e6e6e6] p-0 text-sm font-medium text-[#141414] transition-opacity hover:opacity-85"
-        @click="store.openAccountModal('林以安')"
+        @click="store.openAccountModal(store.selfId.value)"
       >
         <img
           v-if="selfAvatar"
