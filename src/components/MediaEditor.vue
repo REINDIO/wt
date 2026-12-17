@@ -1,48 +1,51 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import MediaTag from './MediaTag.vue'
-import { prepareMedia } from '../utils/media.js'
-import { useAppStore } from '../stores/appStore.js'
+import { prepareMedia } from '../utils/media.ts'
+import { useAppStore } from '../stores/appStore.ts'
+import type { MediaItem } from '../types/wantoo.ts'
 
-const props = defineProps({
-  modelValue: {
-    type: Array,
-    default: () => [],
+const props = withDefaults(
+  defineProps<{
+    modelValue?: MediaItem[]
+    limit?: number
+    compact?: boolean
+  }>(),
+  {
+    modelValue: () => [],
+    limit: 6,
+    compact: false,
   },
-  limit: {
-    type: Number,
-    default: 6,
-  },
-  compact: {
-    type: Boolean,
-    default: false,
-  },
-})
+)
 
-const emit = defineEmits(['update:modelValue', 'busy-change'])
+const emit = defineEmits<{
+  'update:modelValue': [value: MediaItem[]]
+  'busy-change': [busy: boolean]
+}>()
 
 const { showToast, displayName } = useAppStore()
 const busy = ref(false)
-const fileInput = ref(null)
-const menuRef = ref(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+const menuRef = ref<HTMLDetailsElement | null>(null)
 
-function setBusy(next) {
+function setBusy(next: boolean): void {
   busy.value = next
   emit('busy-change', next)
 }
 
-function triggerPicker() {
+function triggerPicker(): void {
   if (!busy.value) {
     fileInput.value?.click()
   }
 }
 
-async function onFilesChange(e) {
-  const files = Array.from(e.target.files || [])
+async function onFilesChange(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement | null
+  const files = Array.from(input?.files || [])
   if (!files.length) return
   if (props.modelValue.length + files.length > props.limit) {
     showToast(`最多 ${props.limit} 個影像。`)
-    e.target.value = ''
+    if (input) input.value = ''
     return
   }
   setBusy(true)
@@ -52,16 +55,16 @@ async function onFilesChange(e) {
       const saved = await prepareMedia(file)
       nextList.push(saved)
     } catch (err) {
-      showToast(err?.message || '影像儲存失敗，請檢查瀏覽器儲存空間。')
+      showToast(err instanceof Error ? err.message : '影像儲存失敗，請檢查瀏覽器儲存空間。')
     }
   }
   emit('update:modelValue', nextList)
-  e.target.value = ''
+  if (input) input.value = ''
   if (menuRef.value) menuRef.value.open = false
   setBusy(false)
 }
 
-function removeItem(idx) {
+function removeItem(idx: number): void {
   if (busy.value) return
   const nextList = [...props.modelValue]
   nextList.splice(idx, 1)

@@ -1,24 +1,24 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
-import { usePwa } from '../composables/usePwa.js'
+import { useAppStore } from '../stores/appStore.ts'
+import { usePwa } from '../composables/usePwa.ts'
 
 const store = useAppStore()
 const pwa = usePwa()
 
-const mode = ref('login')
+const mode = ref<'login' | 'register'>('login')
 const handle = ref('')
 const email = ref('')
 const password = ref('')
 const errorMsg = ref('')
 const submitting = ref(false)
 
-function switchMode(next) {
+function switchMode(next: 'login' | 'register'): void {
   mode.value = next
   errorMsg.value = ''
 }
 
-async function onSubmit() {
+async function onSubmit(): Promise<void> {
   errorMsg.value = ''
   submitting.value = true
   try {
@@ -35,14 +35,14 @@ async function onSubmit() {
       })
     }
   } catch (err) {
-    errorMsg.value = err?.message || '無法完成操作。'
+    errorMsg.value = err instanceof Error ? err.message : '無法完成操作。'
   } finally {
     submitting.value = false
   }
 }
 
-function onInstallClick() {
-  pwa.triggerInstall(() => store.openModal('pwaInstall'))
+function onInstallClick(): void {
+  void pwa.triggerInstall(() => store.openModal('pwaInstall'))
 }
 </script>
 
@@ -74,7 +74,7 @@ function onInstallClick() {
           {{ mode === 'register' ? '建立帳號' : '歡迎回來' }}
         </h1>
         <p class="mb-4 text-[13px] text-[#737373] sm:text-sm">
-          本機互動原型；請用測試信箱與測試密碼。沒有真實信件寄送或線上帳號。
+          請登入或建立帳號開始使用 WANTOO。
         </p>
 
         <div class="my-4 flex gap-2">
@@ -131,6 +131,7 @@ function onInstallClick() {
               v-model="email"
               name="email"
               type="email"
+              autocapitalize="none"
               required
               autocomplete="email"
               class="w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] text-[#141414] sm:text-sm"
@@ -158,7 +159,7 @@ function onInstallClick() {
             :disabled="submitting"
             class="mt-3 min-h-[46px] w-full rounded-xl border border-[#161616] bg-[#161616] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#333333] disabled:opacity-50"
           >
-            {{ mode === 'register' ? '建立測試帳號' : '登入' }}
+            {{ mode === 'register' ? '建立帳號' : '登入' }}
           </button>
         </form>
 
@@ -175,7 +176,7 @@ function onInstallClick() {
             class="min-h-[40px] rounded-xl border-0 bg-transparent px-2 text-[13px] text-[#737373] hover:bg-[#ededed] hover:text-[#141414]"
             @click="store.openModal('rules')"
           >
-            原型說明 ↗
+            使用說明 ↗
           </button>
         </div>
 

@@ -1,57 +1,65 @@
-<script setup>
+<script setup lang="ts">
+import Poll from './Poll.vue'
 import { ref, computed, watch, nextTick } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
-import { personalOpen, formatShortTime } from '../utils/helpers.js'
+import { useAppStore } from '../stores/appStore.ts'
+import { personalOpen, formatShortTime } from '../utils/helpers.ts'
 import MediaTag from './MediaTag.vue'
 import MediaGallery from './MediaGallery.vue'
 import MediaEditor from './MediaEditor.vue'
+import type { ChatMessage, InboxItem, MediaItem, TaskFeedEntry } from '../types/wantoo.ts'
 
-const props = defineProps({
-  items: {
-    type: Array,
-    required: true,
+const props = withDefaults(
+  defineProps<{
+    items: InboxItem[]
+    selectedKey?: string | null
+    kind: 'group' | 'friend'
+  }>(),
+  {
+    selectedKey: null,
   },
-  selectedKey: {
-    type: String,
-    default: null,
-  },
-  kind: {
-    type: String,
-    required: true, // 'group' | 'friend'
-  },
-})
+)
 
-const emit = defineEmits(['select', 'back', 'open-task-detail'])
+const emit = defineEmits<{
+  select: [key: string]
+  back: []
+  'open-task-detail': []
+}>()
 
 const store = useAppStore()
-const messagesRef = ref(null)
+const messagesRef = ref<HTMLElement | null>(null)
 const messageInput = ref('')
-const chatMedia = ref([])
+const chatMedia = ref<MediaItem[]>([])
 const mediaBusy = ref(false)
 
 const activeItem = computed(
-  () => props.items.find((i) => i.key === props.selectedKey) || null
+  () => props.items.find((i) => i.key === props.selectedKey) || null,
 )
 
 const activeTask = computed(() => {
   if (props.kind !== 'group' || !activeItem.value) return null
   return (
-    store.state.tasks.find((t) => 'task-' + t.id === activeItem.value.key) || null
+    store.state.tasks.find((t) => 'task-' + t.id === activeItem.value?.key) || null
   )
 })
 
-const personalFeed = computed(() => {
+const personalFeed = computed<TaskFeedEntry[]>(() => {
   if (!activeTask.value || activeTask.value.type !== 'personal') return []
-  return (activeTask.value.feed || []).filter((f) => f.shared !== false)
+  return ((activeTask.value.frozen || activeTask.value.feed || []) as TaskFeedEntry[]).filter(
+    (f) => f.shared !== false,
+  )
 })
 
-const chatMessages = computed(() => {
+const chatMessages = computed<ChatMessage[]>(() => {
   if (!activeItem.value) return []
-  return store.state.messages[activeItem.value.key] || []
+  return (
+    (activeTask.value?.frozen as ChatMessage[] | undefined) ||
+    store.state.messages[activeItem.value.key] ||
+    []
+  )
 })
 
-function scrollToBottom() {
-  nextTick(() => {
+function scrollToBottom(): void {
+  void nextTick(() => {
     if (messagesRef.value) {
       messagesRef.value.scrollTop = messagesRef.value.scrollHeight
     }
@@ -63,7 +71,7 @@ watch(
   () => {
     scrollToBottom()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -71,16 +79,16 @@ watch(
   () => {
     messageInput.value = ''
     chatMedia.value = []
-  }
+  },
 )
 
-function onSubmitMessage() {
+async function onSubmitMessage(): Promise<void> {
   if (!activeItem.value) return
   if (mediaBusy.value) {
     store.showToast('影像處理中，請稍候。')
     return
   }
-  const ok = store.sendMessage(activeItem.value.key, messageInput.value, chatMedia.value)
+  const ok = await store.sendMessage(activeItem.value.key, messageInput.value, chatMedia.value)
   if (ok) {
     messageInput.value = ''
     chatMedia.value = []
@@ -88,27 +96,53 @@ function onSubmitMessage() {
   }
 }
 
-function onPersonClick(e, name) {
+function onPersonClick(e: Event, name: string): void {
   e.stopPropagation()
   store.openAccountModal(name)
 }
 
-function onPersonalSecondary() {
+function onPersonalSecondary(): void {
   if (!activeTask.value) return
-  if (activeTask.value.owner === '林以安') {
+  if (store.isSelf(activeTask.value.owner)) {
     store.openModal('publishAnnouncement', { taskId: activeTask.value.id })
   } else {
     store.openModal('personalQuestions', { taskId: activeTask.value.id })
   }
 }
 
-function onPersonalComplete() {
+function onPersonalComplete(): void {
   if (!activeTask.value) return
   if (!activeTask.value.joined || !personalOpen(activeTask.value)) {
     store.showToast('請於開放期間加入後完成。')
     return
   }
   store.openModal('completePersonal', { taskId: activeTask.value.id })
+}
+
+const managing = ref(false)
+const checked = ref<string[]>([])
+
+function pick(item: InboxItem): void {
+  if (!managing.value) {
+    emit('select', item.key)
+    return
+  }
+  if (!store.canDelete(item.task)) return
+  checked.value = checked.value.includes(item.key)
+    ? checked.value.filter((x) => x !== item.key)
+    : [...checked.value, item.key]
+}
+
+async function remove(): Promise<void> {
+  if (!confirm('僅從自己的列表刪除。任務、參與紀錄與心得皆會保留。')) return
+  const keys = props.items
+    .filter((i) => i.task && checked.value.includes(i.key) && store.canDelete(i.task))
+    .map((i) => i.key)
+  const ok = await store.removeInboxItems(keys)
+  if (!ok) return
+  if (props.selectedKey && keys.includes(props.selectedKey)) emit('back')
+  checked.value = []
+  managing.value = false
 }
 </script>
 
@@ -122,6 +156,7 @@ function onPersonalComplete() {
       class="w-full shrink-0 overflow-y-auto sm:w-[245px] sm:border-r sm:border-[#e3e3e3] sm:p-1.5 lg:w-[320px]"
       :class="activeItem ? 'hidden sm:block' : 'block'"
     >
+<div class="wt-row justify-end text-xs p-2" v-if="kind==='group'"><button v-if="checked.length" @click="remove">刪除 ({{checked.length}})</button><button @click="managing=!managing;checked=[]">{{managing?'取消':'編輯'}}</button></div>
       <template v-if="items.length">
         <button
           v-for="item in items"
@@ -134,8 +169,9 @@ function onPersonalComplete() {
               ? 'bg-[#e8e8e8]'
               : 'bg-transparent hover:bg-[#f0f0f0]'
           "
-          @click="emit('select', item.key)"
+@click="pick(item)" :disabled="managing&&!store.canDelete(item.task)" :style="{opacity:managing&&!store.canDelete(item.task)?.35:1}"
         >
+<span v-if="managing">{{checked.includes(item.key)?'☑':'☐'}}</span>
           <!-- 固定圓形頭像／縮圖 -->
           <span
             v-if="item.key.startsWith('dm-')"
@@ -188,6 +224,7 @@ function onPersonalComplete() {
             aria-label="未讀動態"
             class="h-2 w-2 shrink-0 rounded-full bg-[#111111]"
           />
+<span v-if="store.ended(item.task)" title="已結束" aria-label="已結束">🏁</span>
         </button>
       </template>
       <div
@@ -269,8 +306,9 @@ function onPersonalComplete() {
         ref="messagesRef"
         class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-1.5 py-3 sm:px-4 sm:py-4"
       >
-        <!-- 未加入（待審核／未通過） -->
-        <template v-if="activeTask && !activeTask.joined">
+<Poll v-if="activeTask?.joined" :task="activeTask"/>
+<template v-if="activeTask && !activeTask.joined && activeTask.application">
+<small v-for="(h,i) in activeTask.history" :key="i">{{h.status==='withdrawn'?'已撤銷申請':'申請未通過'}}</small>
           <div
             class="max-w-[88%] self-start rounded-tr-[13px] rounded-br-[13px] rounded-bl-[13px] bg-[#f2f2f2] px-3 py-2 text-[13px] whitespace-pre-wrap break-words"
           >
@@ -278,7 +316,7 @@ function onPersonalComplete() {
             {{
               activeTask.application?.status === 'pending'
                 ? '申請已送出，等待發布者審核。通過後即可進入群組交流。'
-                : '申請未通過，可從任務面板重新申請。'
+ : activeTask.application?.status==='withdrawn'?'申請已撤銷':store.ended(activeTask)?'任務已結束':'申請未通過。'
             }}
           </div>
         </template>
@@ -291,7 +329,7 @@ function onPersonalComplete() {
               :key="entry.id || entry.time"
               class="max-w-[88%] px-3 py-2 text-[13px] whitespace-pre-wrap break-words sm:max-w-[85%]"
               :class="
-                entry.name === '林以安'
+                store.isSelf(entry.name)
                   ? 'self-end rounded-tl-[13px] rounded-bl-[13px] rounded-br-[13px] bg-[#e8e8e8]'
                   : 'self-start rounded-tr-[13px] rounded-br-[13px] rounded-bl-[13px] bg-[#f2f2f2]'
               "
@@ -318,16 +356,18 @@ function onPersonalComplete() {
               :key="(msg.time || '') + idx"
               class="max-w-[88%] px-3 py-2 text-[13px] whitespace-pre-wrap break-words sm:max-w-[85%]"
               :class="
-                msg.name === '林以安'
+                msg.welcome?'self-center text-stone-500':store.isSelf(msg.name)
                   ? 'self-end rounded-tl-[13px] rounded-bl-[13px] rounded-br-[13px] bg-[#e8e8e8]'
                   : 'self-start rounded-tr-[13px] rounded-br-[13px] rounded-bl-[13px] bg-[#f2f2f2]'
               "
             >
-              <small class="block text-[10px] text-[#737373]">
+<div v-if="msg.welcome">歡迎 <button class="underline" @click="store.openFriendProfile(msg.name)">{{store.displayName(msg.name)}}</button> 加入任務</div>
+<template v-else><small class="block text-[10px] text-[#737373]">
                 {{ store.displayName(msg.name) }}
               </small>
               <span v-if="msg.text">{{ msg.text }}</span>
               <MediaGallery :items="msg.media || []" in-bubble />
+</template>
             </div>
           </template>
           <p v-else class="text-sm text-[#737373]">尚無訊息</p>
@@ -335,18 +375,10 @@ function onPersonalComplete() {
       </div>
 
       <!-- 底部動作區 -->
-      <div
-        v-if="activeTask && !activeTask.joined"
-        class="shrink-0 border-t border-[#e3e3e3] p-3"
-      >
-        <button
-          type="button"
-          class="min-h-[44px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2.5 text-sm text-[#141414] hover:bg-[#ededed]"
-          @click="store.joinTask(activeTask.id)"
-        >
-          查看申請狀態
-        </button>
-      </div>
+<template v-if="activeTask&&!activeTask.joined">
+<button v-if="activeTask.application?.status==='pending'" class="wt" @click="store.openModal('pendingReview',{taskId:activeTask.id})">查看申請狀態</button>
+</template>
+<button class="wt primary" v-else-if="activeTask && store.ended(activeTask)" @click="store.openModal('editResult',{taskId:activeTask.id})">分享心得</button>
 
       <template v-else-if="activeTask?.type === 'personal'">
         <div class="shrink-0 border-t border-[#e3e3e3] px-3 py-1.5 text-xs text-[#737373]">
@@ -359,7 +391,7 @@ function onPersonalComplete() {
             class="min-h-[44px] rounded-xl border border-[#e3e3e3] bg-white px-2 py-2.5 text-sm text-[#141414] hover:bg-[#ededed]"
             @click="onPersonalSecondary"
           >
-            {{ activeTask.owner === '林以安' ? '發佈公告' : '詢問發布者' }}
+            {{ store.isSelf(activeTask.owner) ? '發佈公告' : '詢問發布者' }}
           </button>
           <button
             type="button"

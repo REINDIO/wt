@@ -1,7 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { useAppStore } from './stores/appStore.js'
-import { initPwa } from './composables/usePwa.js'
+import { useAppStore } from './stores/appStore.ts'
+import { initPwa } from './composables/usePwa.ts'
 import AppSidebar from './components/AppSidebar.vue'
 import AppHeader from './components/AppHeader.vue'
 import AppModalHost from './components/AppModalHost.vue'
@@ -85,7 +85,7 @@ const showFooter = computed(() => !isExploring.value && !isMessaging.value)
         v-if="showFooter"
         class="px-5 py-5 text-[10px] text-[#737373] sm:px-[5%] sm:py-6 sm:text-[11px]"
       >
-        V1.0 互動原型 · 資料僅儲存在此瀏覽器 · 無真實後端
+        WANTOO · 純前端版本
       </footer>
     </div>
   </div>

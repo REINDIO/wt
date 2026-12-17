@@ -1,16 +1,17 @@
-<script setup>
+<script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useAppStore } from '../../stores/appStore.js'
-import { ageOf, today } from '../../utils/helpers.js'
+import { useAppStore } from '../../stores/appStore.ts'
+import { ageOf, today } from '../../utils/helpers.ts'
 import AvatarCropper from '../AvatarCropper.vue'
+import type { UserProfile } from '../../types/wantoo.ts'
 
 const store = useAppStore()
-const info = store.state.profile || {
-  name: '林以安',
-  bio: '喜歡散步、紙張，以及和有趣的人一起做事。',
+const info: Partial<UserProfile> = store.state.profile || {
+  name: store.currentUser.value?.handle || '',
+  bio: '',
 }
 
-const cropperRef = ref(null)
+const cropperRef = ref<InstanceType<typeof AvatarCropper> | null>(null)
 const cropLoading = ref(false)
 
 const form = reactive({
@@ -19,14 +20,15 @@ const form = reactive({
   sex: info.sex || '',
   dob: info.dob || '',
   confirmDob: false,
-  name: info.name || '林以安',
+  name: info.name || store.currentUser.value?.handle || '',
+  traits: (info.traits || []).join('，'),
   bio: info.bio || '',
 })
 
 const hasLockedDob = !!info.dob
 const sexOptions = ['女性', '男性', '其他', '不願透露']
 
-function onSubmit() {
+function onSubmit(): void {
   if (cropLoading.value) {
     store.showToast('照片處理中，請稍候。')
     return
@@ -38,6 +40,7 @@ function onSubmit() {
     sex: form.sex,
     dob: form.dob,
     confirmDob: form.confirmDob,
+    traits: store.tags(form.traits),
     bio: form.bio,
     avatar: form.avatar,
     onSaved: store.modal.props?.onSaved,
@@ -143,7 +146,9 @@ function onSubmit() {
       </div>
 
       <div>
-        <label for="profile-bio" class="mb-1 block text-[13px] font-medium">
+        <label>特質標籤（選填，逗號分隔）<input class="wt" v-model="form.traits"></label>
+<div class="wt-row mb-3"><button type="button" class="wt" v-for="x of ['慢熟','健談','細心','行動派','隨和']" :key="x" :aria-pressed="store.tags(form.traits).includes(x)" @click="form.traits=(store.tags(form.traits).includes(x)?store.tags(form.traits).filter(v=>v!==x):[...store.tags(form.traits),x]).join('，')">{{x}}</button></div>
+<label for="profile-bio"  class="mb-1 block text-[13px] font-medium">
           簡介
         </label>
         <textarea

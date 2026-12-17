@@ -1,23 +1,27 @@
-<script setup>
+<script setup lang="ts">
+import DateFilter from '../components/DateFilter.vue'
+import { available } from '../utils/rules.ts'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
-import { TASK_TYPES } from '../data/seed.js'
-import { feeTag, reviewTag } from '../utils/helpers.js'
+import { useAppStore } from '../stores/appStore.ts'
+import { TASK_TYPES } from '../data/defaults.ts'
+import { safeMediaUrl } from '../utils/security.ts'
+import { feeTag, reviewTag } from '../utils/helpers.ts'
 import MediaTag from '../components/MediaTag.vue'
 import MediaGallery from '../components/MediaGallery.vue'
 import TaskFacts from '../components/TaskFacts.vue'
+import type { ExploreFilter } from '../types/wantoo.ts'
 
 const store = useAppStore()
 
-const cardRef = ref(null)
-const artRef = ref(null)
-const headingRef = ref(null)
-const descRef = ref(null)
-const searchInputRef = ref(null)
+const cardRef = ref<HTMLElement | null>(null)
+const artRef = ref<HTMLElement | null>(null)
+const headingRef = ref<HTMLElement | null>(null)
+const descRef = ref<HTMLElement | null>(null)
+const searchInputRef = ref<HTMLInputElement | null>(null)
 
 const isLongContent = ref(false)
 const detailImageHeight = ref(240)
-let pointerStart = null
+let pointerStart: { x: number; y: number } | null = null
 
 const taskList = computed(() => store.filteredTasks.value)
 
@@ -29,7 +33,7 @@ const currentTask = computed(() => {
 })
 
 const isExpanded = computed(
-  () => !!currentTask.value && store.expandedTaskId.value === currentTask.value.id
+  () => !!currentTask.value && store.expandedTaskId.value === currentTask.value.id,
 )
 
 const accounts = computed(() => store.accountsMap())
@@ -37,23 +41,18 @@ const accounts = computed(() => store.accountsMap())
 const savedCount = computed(() => {
   const saved = new Set(store.state.savedTaskIds || [])
   return store.state.tasks.filter(
-    (t) =>
-      saved.has(t.id) &&
-      (!t.joined || t.owner === '林以安') &&
-      t.status !== '已完成' &&
-      t.status !== '已結束' &&
-      !t.closed
+    (t) => saved.has(t.id) && available(t, store.range, store.clock.value, store.selfId.value),
   ).length
 })
 
-const filterOptions = [
+const filterOptions: { key: ExploreFilter; label: string }[] = [
   { key: 'all', label: '全部' },
   { key: 'group', label: '團體' },
   { key: 'personal', label: '個人' },
   { key: 'saved', label: '已收藏' },
 ]
 
-function setFilter(key) {
+function setFilter(key: ExploreFilter): void {
   store.exploreFilter.value = key
   store.cardIndex.value = 0
   store.expandedTaskId.value = null
@@ -61,20 +60,20 @@ function setFilter(key) {
 
 const joinIssue = computed(() => store.getTaskJoinIssue(currentTask.value))
 const isCurrentSaved = computed(
-  () => !!currentTask.value && store.isTaskSaved(currentTask.value.id)
+  () => !!currentTask.value && store.isTaskSaved(currentTask.value.id),
 )
 
 const joinLabel = computed(() => {
   const t = currentTask.value
   if (!t) return ''
-  if (t.owner === '林以安') return '查看任務動態'
+  if (store.isSelf(t.owner)) return '查看任務動態'
   if (t.application?.status === 'pending') return '申請審核中'
   if (joinIssue.value) return joinIssue.value.label
   return '＋ 我也要'
 })
 
-function measureLongContent() {
-  nextTick(() => {
+function measureLongContent(): void {
+  void nextTick(() => {
     const t = currentTask.value
     if (!t || !descRef.value || !headingRef.value) {
       isLongContent.value = false
@@ -97,11 +96,11 @@ watch(
   () => {
     measureLongContent()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
-let resizeTimer = null
-function onWindowResize() {
+let resizeTimer: ReturnType<typeof setTimeout> | undefined
+function onWindowResize(): void {
   clearTimeout(resizeTimer)
   resizeTimer = setTimeout(() => {
     if (!isExpanded.value) measureLongContent()
@@ -118,26 +117,27 @@ onBeforeUnmount(() => {
   clearTimeout(resizeTimer)
 })
 
-function resetHome() {
+function resetHome(): void {
   store.query.value = ''
   store.expandedTaskId.value = null
   store.cardIndex.value = 0
 }
 
-function onSearchInput(e) {
-  store.query.value = e.target.value
+function onSearchInput(e: Event): void {
+  const target = e.target as HTMLInputElement | null
+  store.query.value = target?.value || ''
   store.cardIndex.value = 0
   store.expandedTaskId.value = null
 }
 
-function clearSearch() {
+function clearSearch(): void {
   store.query.value = ''
   store.cardIndex.value = 0
   store.expandedTaskId.value = null
-  nextTick(() => searchInputRef.value?.focus())
+  void nextTick(() => searchInputRef.value?.focus())
 }
 
-function toggleExpand() {
+function toggleExpand(): void {
   const t = currentTask.value
   if (!t) return
   const opening = store.expandedTaskId.value !== t.id
@@ -147,31 +147,32 @@ function toggleExpand() {
   store.expandedTaskId.value = opening ? t.id : null
 }
 
-function switchCard(direction) {
+function switchCard(direction: number): void {
   store.cardIndex.value += direction
   store.expandedTaskId.value = null
   window.scrollTo(0, 0)
 }
 
-function onCardKeydown(e) {
+function onCardKeydown(e: KeyboardEvent): void {
   if (e.target !== cardRef.value) return
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault()
     switchCard(e.key === 'ArrowRight' ? 1 : -1)
-    nextTick(() => cardRef.value?.focus({ preventScroll: true }))
+    void nextTick(() => cardRef.value?.focus({ preventScroll: true }))
   }
 }
 
-function onPointerDown(e) {
-  if (e.target.closest('button,a,input,video')) return
+function onPointerDown(e: PointerEvent): void {
+  const target = e.target as HTMLElement | null
+  if (target?.closest('button,a,input,video')) return
   pointerStart = { x: e.clientX, y: e.clientY }
 }
 
-function onPointerCancel() {
+function onPointerCancel(): void {
   pointerStart = null
 }
 
-function onPointerUp(e) {
+function onPointerUp(e: PointerEvent): void {
   if (
     pointerStart &&
     Math.abs(e.clientX - pointerStart.x) > 65 &&
@@ -181,6 +182,12 @@ function onPointerUp(e) {
   }
   pointerStart = null
 }
+
+const peers = computed(() =>
+  (currentTask.value?.members || []).filter(
+    (m) => m.public && store.acceptedFriends.value.some((f) => f.name === m.name),
+  ),
+)
 </script>
 
 <template>
@@ -237,6 +244,7 @@ function onPointerUp(e) {
       </button>
     </div>
 
+<DateFilter/>
     <!-- 類型與收藏篩選列 -->
     <div
       role="tablist"
@@ -248,7 +256,7 @@ function onPointerUp(e) {
         :key="opt.key"
         type="button"
         role="tab"
-        :aria-selected="String(store.exploreFilter.value === opt.key)"
+        :aria-selected="store.exploreFilter.value === opt.key"
         class="min-h-[30px] shrink-0 rounded-full border px-3 text-xs font-medium transition-colors"
         :class="
           store.exploreFilter.value === opt.key
@@ -344,7 +352,7 @@ function onPointerUp(e) {
           >
             <button
               type="button"
-              :aria-pressed="String(isCurrentSaved)"
+              :aria-pressed="isCurrentSaved"
               :aria-label="isCurrentSaved ? '移除收藏' : '收藏任務'"
               class="rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors"
               :class="
@@ -366,6 +374,10 @@ function onPointerUp(e) {
             :media="currentTask.media?.[0] || null"
             media-class="absolute inset-0 h-full w-full object-cover"
           />
+<div class="absolute bottom-2 left-3 right-3 flex items-center text-xs gap-1">
+<button v-for="m in peers.slice(0,3)" :key="m.name" :title="m.name" class="rounded-full border-2 border-white bg-stone-200 size-8 -mr-2 overflow-hidden" @click.stop="store.openFriendProfile(m.name)"><img v-if="safeMediaUrl(m.avatar)" :src="safeMediaUrl(m.avatar)"><template v-else>{{m.name[0]}}</template></button>
+<span v-if="peers.length>3" class="bg-white rounded-full px-2">+{{peers.length-3}}</span>
+<span v-for="tag in store.tags(currentTask.tags)" :key="tag" class="ml-1 bg-white/95 rounded-md px-2 py-1 truncate">#{{tag}}</span></div>
         </div>
 
         <!-- 卡片資訊主體 -->
@@ -486,7 +498,7 @@ function onPointerUp(e) {
               <button
                 v-show="isExpanded || isLongContent"
                 type="button"
-                :aria-expanded="String(isExpanded)"
+                :aria-expanded="isExpanded"
                 class="h-[38px] rounded-xl border-0 bg-transparent px-1 text-[13px] text-[#141414] hover:bg-[#ededed]"
                 @click="toggleExpand"
               >

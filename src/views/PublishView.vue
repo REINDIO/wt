@@ -1,12 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
+import { useAppStore } from '../stores/appStore.ts'
 import MediaEditor from '../components/MediaEditor.vue'
+import type { PublishTaskPayload } from '../types/wantoo.ts'
 
 const store = useAppStore()
 const mediaBusy = ref(false)
 
-const form = reactive({
+const form = reactive<PublishTaskPayload>({
   type: 'group',
   title: '',
   desc: '',
@@ -15,6 +16,7 @@ const form = reactive({
   region: '',
   place: '',
   // 團體設定
+  registrationStart: '',
   startAt: '',
   endAt: '',
   deadline: '',
@@ -41,15 +43,15 @@ const form = reactive({
 })
 
 watch(
-  () => [form.type, form.reviewMode],
+  () => [form.type, form.reviewMode] as const,
   ([type, reviewMode]) => {
     if (type === 'group' && reviewMode === 'yes' && !form.questions.length) {
       form.questions.push('')
     }
-  }
+  },
 )
 
-function addQuestion() {
+function addQuestion(): void {
   if (form.questions.length >= 10) {
     store.showToast('最多 10 題。')
     return
@@ -57,11 +59,11 @@ function addQuestion() {
   form.questions.push('')
 }
 
-function removeQuestion(idx) {
+function removeQuestion(idx: number): void {
   form.questions.splice(idx, 1)
 }
 
-function onSubmit() {
+function onSubmit(): void {
   if (mediaBusy.value) {
     store.showToast('影像處理中。')
     return
@@ -156,25 +158,26 @@ function onSubmit() {
       <section v-if="form.type === 'group'">
         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label class="block text-[13px] font-semibold">
-            開始時間
+            開始時間（選填）
             <input
               v-model="form.startAt"
               type="datetime-local"
-              required
+
               class="mt-1.5 block w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] font-normal text-[#141414] sm:text-sm"
             />
           </label>
           <label class="block text-[13px] font-semibold">
-            結束時間
+            結束時間（選填）
             <input
               v-model="form.endAt"
               type="datetime-local"
-              required
+
               class="mt-1.5 block w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] font-normal text-[#141414] sm:text-sm"
             />
           </label>
         </div>
 
+<label class="block text-sm mt-3">報名開始（選填）<input class="wt" v-model="form.registrationStart" type="datetime-local"></label>
         <label class="mt-3 block text-[13px] font-semibold">
           報名截止（選填）
           <input
@@ -329,20 +332,20 @@ function onSubmit() {
 
         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label class="block text-[13px] font-semibold">
-            開放時間
+            開放時間（選填）
             <input
               v-model="form.openFrom"
               type="datetime-local"
-              required
+
               class="mt-1.5 block w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] font-normal text-[#141414] sm:text-sm"
             />
           </label>
           <label class="block text-[13px] font-semibold">
-            截止時間
+            截止時間（選填）
             <input
               v-model="form.openUntil"
               type="datetime-local"
-              required
+
               class="mt-1.5 block w-full rounded-[10px] border border-[#e3e3e3] bg-[#fafafa] px-3 py-2.5 text-[16px] font-normal text-[#141414] sm:text-sm"
             />
           </label>
@@ -401,7 +404,7 @@ function onSubmit() {
       </label>
 
       <label class="mt-3 block text-[13px] font-semibold">
-        標籤（逗號分隔）
+任務標籤（逗號分隔，最多 3 個） {{ store.tags(form.tags).length }}/3
         <input
           v-model="form.tags"
           maxlength="100"

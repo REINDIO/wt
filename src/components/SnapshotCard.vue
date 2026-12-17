@@ -1,27 +1,28 @@
-<script setup>
-import { useAppStore } from '../stores/appStore.js'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useAppStore } from '../stores/appStore.ts'
+import { safeMediaUrl } from '../utils/security.ts'
+import type { ApplicationSnapshot } from '../types/wantoo.ts'
 
-defineProps({
-  snapshot: {
-    type: Object,
-    required: true,
-  },
-})
+const props = defineProps<{
+  snapshot: ApplicationSnapshot
+}>()
 
-const { openAccountModal } = useAppStore()
+const { openAccountModal, selfId } = useAppStore()
+const avatarSrc = computed(() => safeMediaUrl(props.snapshot.avatar))
 </script>
 
 <template>
   <div class="my-3 rounded-xl bg-[#fafafa] p-3.5 border border-[#e3e3e3]">
     <button
-      v-if="snapshot.avatar"
+      v-if="avatarSrc"
       type="button"
       class="mb-2 block h-11 w-11 overflow-hidden rounded-full border-0 p-0"
       aria-label="查看報名頭貼帳號"
-      @click="openAccountModal('林以安')"
+      @click="openAccountModal(selfId)"
     >
       <img
-        :src="snapshot.avatar"
+        :src="avatarSrc"
         alt="報名頭貼"
         class="h-full w-full object-cover"
       />
@@ -43,7 +44,7 @@ const { openAccountModal } = useAppStore()
 
       <dt class="text-[#777777]">自介</dt>
       <dd class="m-0 whitespace-pre-wrap break-words">{{ snapshot.bio || '未填寫' }}</dd>
-    </dl>
+    <dt>特質</dt><dd>{{snapshot.traits?.join('、')||'未填寫'}}</dd></dl>
     <small class="block text-[11px] text-[#737373]">版本：{{ snapshot.sentAt }}</small>
   </div>
 </template>

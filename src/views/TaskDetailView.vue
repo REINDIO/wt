@@ -1,25 +1,24 @@
-<script setup>
-import { computed } from 'vue'
-import { useAppStore } from '../stores/appStore.js'
-import { TASK_TYPES } from '../data/seed.js'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useAppStore } from '../stores/appStore.ts'
+import { TASK_TYPES } from '../data/defaults.ts'
 import MediaTag from '../components/MediaTag.vue'
 import MediaGallery from '../components/MediaGallery.vue'
 import TaskFacts from '../components/TaskFacts.vue'
 import SnapshotCard from '../components/SnapshotCard.vue'
 
+const proposed = ref('')
 const store = useAppStore()
 
 const task = computed(() =>
-  store.state.tasks.find(
-    (t) => 'task-' + t.id === store.activeRoom.value && t.joined
-  )
+  store.state.tasks.find((t) => 'task-' + t.id === store.activeRoom.value && t.joined),
 )
 
-function goBack() {
+function goBack(): void {
   store.page.value = 'community'
 }
 
-function updateSnapshot() {
+function updateSnapshot(): void {
   if (!task.value) return
   store.openModal('confirmSnapshot', {
     taskId: task.value.id,
@@ -139,7 +138,9 @@ function updateSnapshot() {
       </div>
 
       <div class="mt-7 border-t border-[#e3e3e3] pt-5 space-y-2.5">
-        <template v-if="task.owner === '林以安'">
+<button class="wt" @click="store.openModal('editResult',{taskId:task.id})">分享心得</button>
+<template v-if="!store.ended(task)">
+<template v-if="store.isSelf(task.owner)">
           <p class="text-xs font-medium text-[#737373]">
             發布者管理（目前狀態：{{ task.status }}）
           </p>
@@ -151,58 +152,18 @@ function updateSnapshot() {
             >
               編輯任務內容
             </button>
-            <button
-              v-if="task.type !== 'personal' && task.status !== '已完成'"
-              type="button"
-              class="min-h-[42px] rounded-xl border border-[#161616] bg-[#161616] px-4 py-2 text-sm font-medium text-white hover:bg-[#333333]"
-              @click="store.setTaskStatus(task.id, 'completed')"
-            >
-              標記為已完成並結案
-            </button>
-            <button
-              v-else-if="task.type !== 'personal' && task.status === '已完成'"
-              type="button"
-              class="min-h-[42px] rounded-xl border border-[#161616] bg-[#161616] px-4 py-2 text-sm font-medium text-white hover:bg-[#333333]"
-              @click="store.openModal('editResult', { taskId: task.id })"
-            >
-              {{ task.reflection ? '編輯足跡心得' : '記錄足跡心得' }}
-            </button>
-          </div>
-          <button
-            v-if="!task.closed && task.status !== '已結束' && task.status !== '已完成'"
-            type="button"
-            class="min-h-[42px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm text-[#555555] hover:bg-[#ededed]"
-            @click="store.setTaskStatus(task.id, 'closed')"
-          >
-            {{ task.type === 'personal' ? '結束開放此任務' : '停止招募並從探索頁下架' }}
-          </button>
-          <button
-            v-else-if="task.closed || task.status === '已結束'"
-            type="button"
-            class="min-h-[42px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2 text-sm text-[#141414] hover:bg-[#ededed]"
-            @click="store.setTaskStatus(task.id, 'open')"
-          >
-            重新開放任務
-          </button>
-        </template>
-
-        <template v-else>
-          <button
-            v-if="task.type !== 'personal' && (task.status === '已完成' || task.reflection)"
-            type="button"
-            class="min-h-[44px] w-full rounded-xl border border-[#161616] bg-[#161616] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#333333]"
-            @click="store.openModal('editResult', { taskId: task.id })"
-          >
-            {{ task.reflection ? '編輯成果與心得（我的足跡）' : '記錄任務心得（寫入我的足跡）' }}
-          </button>
-          <button
-            type="button"
-            class="min-h-[44px] w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-2.5 text-sm text-[#141414] hover:bg-[#ededed]"
-            @click="store.openModal('confirmLeaveTask', { taskId: task.id })"
-          >
-            退出任務
-          </button>
-        </template>
+<button class="wt primary" :disabled="task.poll?.open" @click="store.setTaskStatus(task.id,'completed')">{{task.type==='group'?'提議結束任務':'結束任務'}}</button>
+<button class="wt" @click="store.setTaskStatus(task.id,task.closed?'open':'closed')">{{task.closed?'重新開放招募':'停止招募'}}</button>
+</div>
+<details v-if="task.type==='group'&&!task.poll?.open" class="wt-panel"><summary>修改結束時間</summary>
+<p>已有其他成員時，新增或提前結束時間需投票。</p>
+<input type="datetime-local" v-model="proposed" class="wt"><button class="wt" :disabled="!proposed" @click="store.propose(task,proposed)">送出變更</button></details>
+</template>
+<div v-else class="wt-row">
+<button v-if="task.type==='group'" class="wt" @click="store.propose(task)">提出任務結束</button>
+<button class="wt" @click="store.openModal('confirmLeaveTask',{taskId:task.id})">退出任務</button>
+</div>
+</template>
       </div>
     </article>
 

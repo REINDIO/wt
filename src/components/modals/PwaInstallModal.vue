@@ -1,13 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { usePwa } from '../../composables/usePwa.js'
-import { useAppStore } from '../../stores/appStore.js'
+import { usePwa } from '../../composables/usePwa.ts'
+import { useAppStore } from '../../stores/appStore.ts'
 
 const pwa = usePwa()
 const store = useAppStore()
-const activePlatform = ref(pwa.isIOS.value ? 'ios' : 'android')
+const activePlatform = ref<'ios' | 'android'>(pwa.isIOS.value ? 'ios' : 'android')
 
-async function installNow() {
+async function installNow(): Promise<void> {
   const accepted = await pwa.triggerInstall()
   if (accepted) {
     store.closeModal()
